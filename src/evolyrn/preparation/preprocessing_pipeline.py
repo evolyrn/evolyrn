@@ -1,6 +1,6 @@
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
@@ -29,6 +29,10 @@ from evolyrn.preparation.feature_preparer import (
 )
 
 
+# ======================================================
+# PIPELINE REPORT
+# ======================================================
+
 @dataclass
 class PreprocessingPipelineReport:
     """
@@ -38,8 +42,8 @@ class PreprocessingPipelineReport:
     input_rows: int = 0
     output_rows: int = 0
 
-    input_columns: list[str] = None
-    output_columns: list[str] = None
+    input_columns: list[str] = field(default_factory=list)
+    output_columns: list[str] = field(default_factory=list)
 
     cleaning_report: CleaningReport | None = None
 
@@ -51,13 +55,10 @@ class PreprocessingPipelineReport:
 
     scaling_report: ScalingReport | None = None
 
-    def __post_init__(self):
-        if self.input_columns is None:
-            self.input_columns = []
 
-        if self.output_columns is None:
-            self.output_columns = []
-
+# ======================================================
+# PIPELINE RESULT
+# ======================================================
 
 @dataclass
 class PreprocessingPipelineResult:
@@ -71,6 +72,10 @@ class PreprocessingPipelineResult:
 
     report: PreprocessingPipelineReport
 
+
+# ======================================================
+# UNIFIED PREPROCESSING PIPELINE
+# ======================================================
 
 class UnifiedPreprocessingPipeline:
     """
@@ -87,6 +92,7 @@ class UnifiedPreprocessingPipeline:
     - transform()
     - fit_transform()
     - get_state()
+    - set_state()
 
     Training workflow:
     1. Learn cleaning parameters.
@@ -116,7 +122,6 @@ class UnifiedPreprocessingPipeline:
         scaling_rules: ScalingRules | None = None,
     ):
 
-        # Validate feature preparation configuration.
         if not isinstance(
             feature_rules,
             FeaturePreparationRules,
@@ -125,7 +130,6 @@ class UnifiedPreprocessingPipeline:
                 "Expected FeaturePreparationRules configuration."
             )
 
-        # Apply default configurations.
         if cleaning_rules is None:
             cleaning_rules = CleaningRules()
 
@@ -135,7 +139,6 @@ class UnifiedPreprocessingPipeline:
         if scaling_rules is None:
             scaling_rules = ScalingRules()
 
-        # Validate component configurations.
         if not isinstance(cleaning_rules, CleaningRules):
             raise TypeError(
                 "Expected CleaningRules configuration."
@@ -153,27 +156,20 @@ class UnifiedPreprocessingPipeline:
 
         # Preserve independent configurations.
         self.feature_rules = deepcopy(feature_rules)
-
         self.cleaning_rules = deepcopy(cleaning_rules)
-
         self.encoding_rules = deepcopy(encoding_rules)
-
         self.scaling_rules = deepcopy(scaling_rules)
 
         # Initialize preprocessing components.
         self._cleaner = None
-
         self._encoder = None
-
         self._scaler = None
 
         # Initialize pipeline state.
         self._is_fitted = False
 
         self._training_columns = []
-
         self._training_feature_columns = []
-
         self._training_encoded_columns = []
 
         self._training_target_column = None
@@ -214,8 +210,8 @@ class UnifiedPreprocessingPipeline:
         dataframe: pd.DataFrame,
     ) -> None:
         """
-        Ensure validation or inference data has the
-        same columns and order as training data.
+        Ensure validation data has the same columns
+        and order as training data.
         """
 
         if list(dataframe.columns) != self._training_columns:
@@ -236,7 +232,6 @@ class UnifiedPreprocessingPipeline:
         Validate feature selection and preprocessing rules.
         """
 
-        # Validate feature selection.
         feature_result = prepare_features(
             dataframe,
             self.feature_rules,
@@ -248,14 +243,13 @@ class UnifiedPreprocessingPipeline:
 
         target_column = self.feature_rules.target_column
 
-        # Target values must be available.
         if dataframe[target_column].isna().any():
             raise ValueError(
                 "Target column contains missing values. "
                 "Handle missing target values before training."
             )
 
-        # Cleaning rules must reference selected features.
+        # Validate cleaning rules.
         invalid_cleaning_columns = (
             set(
                 self.cleaning_rules.missing_value_strategies
@@ -270,7 +264,7 @@ class UnifiedPreprocessingPipeline:
                 f"{sorted(invalid_cleaning_columns)}"
             )
 
-        # Encoding rules must reference selected features.
+        # Validate encoding rules.
         invalid_encoding_columns = (
             set(self.encoding_rules.strategies)
             - set(selected_features)
@@ -327,7 +321,6 @@ class UnifiedPreprocessingPipeline:
         )
 
         X = feature_result.X
-
         y = feature_result.y
 
         if X.empty:
@@ -368,9 +361,7 @@ class UnifiedPreprocessingPipeline:
             input_rows=len(dataframe),
             output_rows=len(prepared_features),
             input_columns=list(dataframe.columns),
-            output_columns=list(
-                prepared_features.columns
-            ),
+            output_columns=list(prepared_features.columns),
             cleaning_report=cleaning_result.report,
             feature_preparation_report=feature_result.report,
             encoding_report=encoding_result.report,
@@ -484,9 +475,7 @@ class UnifiedPreprocessingPipeline:
         # Only update pipeline state after all stages succeed.
 
         self._cleaner = cleaner
-
         self._encoder = encoder
-
         self._scaler = scaler
 
         self._training_columns = list(
@@ -516,8 +505,8 @@ class UnifiedPreprocessingPipeline:
         dataframe: pd.DataFrame,
     ) -> PreprocessingPipelineResult:
         """
-        Transform validation or inference data using
-        previously learned training parameters.
+        Transform validation data using previously
+        learned training parameters.
         """
 
         if not self._is_fitted:
@@ -591,3 +580,222 @@ class UnifiedPreprocessingPipeline:
                 self._scaler.get_state()
             ),
         }
+
+    # ==================================================
+    # STATE RESTORATION
+    # ==================================================
+
+    def set_state(self, state: dict):
+        """
+        Restore the complete preprocessing pipeline state.
+
+        Restores cleaner, encoder, scaler and training schema
+        without fitting again.
+
+        All components are validated before committing state.
+        """
+
+        if not isinstance(state, dict):
+            raise TypeError(
+                "Pipeline state must be a dictionary."
+            )
+
+        required_keys = {
+            "fitted",
+            "training_columns",
+            "training_feature_columns",
+            "training_encoded_columns",
+            "target_column",
+            "cleaning_state",
+            "encoding_state",
+            "scaling_state",
+        }
+
+        if set(state.keys()) != required_keys:
+            raise ValueError(
+                "Invalid preprocessing pipeline state structure."
+            )
+
+        if state["fitted"] is not True:
+            raise ValueError(
+                "Cannot restore an unfitted pipeline state."
+            )
+
+        # STEP 1: Validate schema metadata.
+        training_columns = state["training_columns"]
+
+        training_feature_columns = (
+            state["training_feature_columns"]
+        )
+
+        training_encoded_columns = (
+            state["training_encoded_columns"]
+        )
+
+        target_column = state["target_column"]
+
+        column_lists = {
+            "training_columns": training_columns,
+            "training_feature_columns": training_feature_columns,
+            "training_encoded_columns": training_encoded_columns,
+        }
+
+        for name, columns in column_lists.items():
+
+            if not isinstance(columns, list):
+                raise TypeError(
+                    f"{name} must be a list."
+                )
+
+            if not columns:
+                raise ValueError(
+                    f"{name} cannot be empty."
+                )
+
+            if not all(
+                isinstance(column, str) and column
+                for column in columns
+            ):
+                raise ValueError(
+                    f"{name} must contain non-empty strings."
+                )
+
+            if len(columns) != len(set(columns)):
+                raise ValueError(
+                    f"{name} contains duplicate columns."
+                )
+
+        if (
+            not isinstance(target_column, str)
+            or not target_column
+        ):
+            raise ValueError(
+                "Target column must be a non-empty string."
+            )
+
+        if target_column != self.feature_rules.target_column:
+            raise ValueError(
+                "Restored target column does not match "
+                "the current feature preparation configuration."
+            )
+
+        if target_column not in training_columns:
+            raise ValueError(
+                "Target column is missing from training schema."
+            )
+
+        if target_column in training_feature_columns:
+            raise ValueError(
+                "Target column cannot be included "
+                "in training features."
+            )
+
+        if not set(training_feature_columns).issubset(
+            set(training_columns)
+        ):
+            raise ValueError(
+                "Training feature columns must belong "
+                "to the original training schema."
+            )
+
+        # STEP 2: Validate component states.
+        cleaning_state = state["cleaning_state"]
+        encoding_state = state["encoding_state"]
+        scaling_state = state["scaling_state"]
+
+        if not isinstance(cleaning_state, dict):
+            raise TypeError(
+                "Cleaning state must be a dictionary."
+            )
+
+        if not isinstance(encoding_state, dict):
+            raise TypeError(
+                "Encoding state must be a dictionary."
+            )
+
+        if not isinstance(scaling_state, dict):
+            raise TypeError(
+                "Scaling state must be a dictionary."
+            )
+
+        if cleaning_state.get("columns") != training_columns:
+            raise ValueError(
+                "Cleaning state columns do not match "
+                "the original training schema."
+            )
+
+        # STEP 3: Create fresh components.
+        cleaner = DataCleaner(
+            deepcopy(self.cleaning_rules)
+        )
+
+        encoder = DataEncoder(
+            deepcopy(self.encoding_rules)
+        )
+
+        scaler = DataScaler(
+            deepcopy(self.scaling_rules)
+        )
+
+        # STEP 4: Restore learned component states.
+        cleaner.set_state(
+            deepcopy(cleaning_state)
+        )
+
+        encoder.set_state(
+            deepcopy(encoding_state)
+        )
+
+        scaler.set_state(
+            deepcopy(scaling_state)
+        )
+
+        # STEP 5: Validate component/schema consistency.
+        encoder_columns = set(
+            encoding_state["category_mappings"].keys()
+        )
+
+        if not encoder_columns.issubset(
+            set(training_feature_columns)
+        ):
+            raise ValueError(
+                "Encoder mappings reference columns "
+                "outside the training feature schema."
+            )
+
+        scaler_columns = set(
+            scaling_state["scaling_parameters"].keys()
+        )
+
+        if not scaler_columns.issubset(
+            set(training_encoded_columns)
+        ):
+            raise ValueError(
+                "Scaler parameters reference columns "
+                "outside the encoded training schema."
+            )
+
+        # STEP 6: Commit restored pipeline state.
+        # Nothing is committed until all validations succeed.
+
+        self._cleaner = cleaner
+        self._encoder = encoder
+        self._scaler = scaler
+
+        self._training_columns = list(
+            training_columns
+        )
+
+        self._training_feature_columns = list(
+            training_feature_columns
+        )
+
+        self._training_encoded_columns = list(
+            training_encoded_columns
+        )
+
+        self._training_target_column = target_column
+
+        self._is_fitted = True
+
+        return self

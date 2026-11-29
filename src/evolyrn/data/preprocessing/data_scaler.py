@@ -64,6 +64,7 @@ class DataScaler:
     - transform()
     - fit_transform()
     - get_state()
+    - set_state()
 
     Original DataFrames are never modified.
     """
@@ -86,7 +87,7 @@ class DataScaler:
                 "Expected ScalingRules configuration."
             )
 
-        self.rules = rules
+        self.rules = deepcopy(rules)
 
         self._scaling_parameters = {}
         self._fitted = False
@@ -383,6 +384,240 @@ class DataScaler:
             ),
         }
 
+    # --------------------------------------------------
+    # STATE RESTORATION
+    # --------------------------------------------------
+
+    def set_state(self, state: dict):
+        """
+        Restore previously learned scaling parameters.
+
+        The restored state must match the current scaler
+        configuration. Validation happens before state changes.
+        """
+
+        if not isinstance(state, dict):
+            raise TypeError(
+                "Scaling state must be a dictionary."
+            )
+
+        required_keys = {
+            "fitted",
+            "strategies",
+            "scaling_parameters",
+        }
+
+        if set(state.keys()) != required_keys:
+            raise ValueError(
+                "Invalid scaling state structure."
+            )
+
+        if state["fitted"] is not True:
+            raise ValueError(
+                "Cannot restore a scaler state that is not fitted."
+            )
+
+        strategies = state["strategies"]
+        parameters = state["scaling_parameters"]
+
+        if not isinstance(strategies, dict):
+            raise TypeError(
+                "State strategies must be a dictionary."
+            )
+
+        if not isinstance(parameters, dict):
+            raise TypeError(
+                "Scaling parameters must be a dictionary."
+            )
+
+        if strategies != self.rules.strategies:
+            raise ValueError(
+                "Restored strategies do not match "
+                "the current scaler configuration."
+            )
+
+        if set(parameters.keys()) != set(strategies.keys()):
+            raise ValueError(
+                "Scaling parameters do not match configured columns."
+            )
+
+        validated_parameters = {}
+
+        for column, strategy in strategies.items():
+
+            if strategy not in self.VALID_STRATEGIES:
+                raise ValueError(
+                    f"Unsupported scaling strategy '{strategy}'."
+                )
+
+            column_parameters = parameters[column]
+
+            if not isinstance(column_parameters, dict):
+                raise TypeError(
+                    f"Scaling parameters for '{column}' "
+                    "must be a dictionary."
+                )
+
+            if column_parameters.get("strategy") != strategy:
+                raise ValueError(
+                    f"Restored strategy mismatch for '{column}'."
+                )
+
+            # ------------------------------------------
+            # MIN-MAX SCALING VALIDATION
+            # ------------------------------------------
+
+            if strategy == "min_max":
+
+                expected_keys = {
+                    "strategy",
+                    "min",
+                    "max",
+                    "feature_range",
+                }
+
+                if set(column_parameters.keys()) != expected_keys:
+                    raise ValueError(
+                        f"Invalid min_max parameters for '{column}'."
+                    )
+
+                minimum = column_parameters["min"]
+                maximum = column_parameters["max"]
+                feature_range = column_parameters["feature_range"]
+
+                if (
+                    isinstance(minimum, bool)
+                    or isinstance(maximum, bool)
+                    or not isinstance(minimum, Real)
+                    or not isinstance(maximum, Real)
+                ):
+                    raise ValueError(
+                        f"Min and max for '{column}' "
+                        "must be real numbers."
+                    )
+
+                if not np.isfinite([minimum, maximum]).all():
+                    raise ValueError(
+                        f"Min and max for '{column}' "
+                        "must be finite."
+                    )
+
+                if minimum >= maximum:
+                    raise ValueError(
+                        f"Maximum must be greater than minimum "
+                        f"for '{column}'."
+                    )
+
+                if (
+                    not isinstance(feature_range, (tuple, list))
+                    or len(feature_range) != 2
+                ):
+                    raise ValueError(
+                        f"Feature range for '{column}' "
+                        "must contain two values."
+                    )
+
+                lower, upper = feature_range
+
+                if (
+                    isinstance(lower, bool)
+                    or isinstance(upper, bool)
+                    or not isinstance(lower, Real)
+                    or not isinstance(upper, Real)
+                ):
+                    raise ValueError(
+                        f"Feature range values for '{column}' "
+                        "must be real numbers."
+                    )
+
+                if not np.isfinite([lower, upper]).all():
+                    raise ValueError(
+                        f"Feature range values for '{column}' "
+                        "must be finite."
+                    )
+
+                if lower >= upper:
+                    raise ValueError(
+                        f"Invalid feature range for '{column}'."
+                    )
+
+                configured_range = self.rules.feature_ranges.get(
+                    column
+                )
+
+                if (
+                    configured_range is not None
+                    and tuple(configured_range)
+                    != (lower, upper)
+                ):
+                    raise ValueError(
+                        f"Restored feature range for '{column}' "
+                        "does not match the current configuration."
+                    )
+
+                validated_parameters[column] = {
+                    "strategy": strategy,
+                    "min": float(minimum),
+                    "max": float(maximum),
+                    "feature_range": (lower, upper),
+                }
+
+            # ------------------------------------------
+            # STANDARD SCALING VALIDATION
+            # ------------------------------------------
+
+            elif strategy == "standard":
+
+                expected_keys = {
+                    "strategy",
+                    "mean",
+                    "std",
+                }
+
+                if set(column_parameters.keys()) != expected_keys:
+                    raise ValueError(
+                        f"Invalid standard scaling parameters "
+                        f"for '{column}'."
+                    )
+
+                mean = column_parameters["mean"]
+                std = column_parameters["std"]
+
+                if (
+                    isinstance(mean, bool)
+                    or isinstance(std, bool)
+                    or not isinstance(mean, Real)
+                    or not isinstance(std, Real)
+                ):
+                    raise ValueError(
+                        f"Mean and standard deviation for "
+                        f"'{column}' must be real numbers."
+                    )
+
+                if not np.isfinite([mean, std]).all():
+                    raise ValueError(
+                        f"Mean and standard deviation for "
+                        f"'{column}' must be finite."
+                    )
+
+                if std <= 0:
+                    raise ValueError(
+                        f"Standard deviation for '{column}' "
+                        "must be greater than zero."
+                    )
+
+                validated_parameters[column] = {
+                    "strategy": strategy,
+                    "mean": float(mean),
+                    "std": float(std),
+                }
+
+        # Commit restored state only after all validation succeeds.
+        self._scaling_parameters = validated_parameters
+        self._fitted = True
+
+        return self
+
 
 # ------------------------------------------------------
 # BACKWARD-COMPATIBLE FUNCTION
@@ -399,4 +634,3 @@ def scale_dataset(
     scaler = DataScaler(rules)
 
     return scaler.fit_transform(dataframe)
-

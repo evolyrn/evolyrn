@@ -1,5 +1,8 @@
 
+from copy import deepcopy
 from dataclasses import dataclass, field
+from numbers import Real
+import math
 
 import pandas as pd
 from pandas.api.types import is_numeric_dtype
@@ -71,6 +74,8 @@ class DataCleaner:
     - fit(): Learn cleaning parameters.
     - transform(): Apply learned parameters.
     - fit_transform(): Learn and apply parameters.
+    - get_state(): Retrieve learned state.
+    - set_state(): Restore learned state.
 
     The original DataFrame is never modified.
     """
@@ -95,7 +100,7 @@ class DataCleaner:
                 "Expected CleaningRules configuration."
             )
 
-        self.rules = rules
+        self.rules = deepcopy(rules)
 
         self._is_fitted = False
         self._columns = []
@@ -215,8 +220,6 @@ class DataCleaner:
             else:
                 value = None
 
-            # Convert NumPy scalar values into
-            # native Python values for serialization.
             if hasattr(value, "item"):
                 value = value.item()
 
@@ -225,7 +228,7 @@ class DataCleaner:
                 "value": value,
             }
 
-        # Save state only after successful fitting.
+        # Commit state only after successful fitting.
         self._columns = list(dataframe.columns)
         self._learned_parameters = learned_parameters
         self._is_fitted = True
@@ -265,7 +268,6 @@ class DataCleaner:
             dataframe.duplicated().sum()
         )
 
-        # Work on an independent copy.
         cleaned = dataframe.copy(deep=True)
 
         # Apply learned cleaning parameters.
@@ -297,7 +299,6 @@ class DataCleaner:
 
         rows_before_duplicate_removal = len(cleaned)
 
-        # Apply duplicate removal.
         if self.rules.remove_duplicates:
 
             cleaned = cleaned.drop_duplicates(
@@ -353,12 +354,147 @@ class DataCleaner:
 
         return {
             "columns": list(self._columns),
-            "learned_parameters": {
-                column: parameters.copy()
-                for column, parameters
-                in self._learned_parameters.items()
-            },
+            "learned_parameters": deepcopy(
+                self._learned_parameters
+            ),
         }
+
+    def set_state(
+        self,
+        state: dict,
+    ) -> "DataCleaner":
+        """
+        Restore previously learned cleaning parameters.
+
+        Does not retrain or modify the existing configuration.
+        State is committed only after complete validation.
+        """
+
+        if not isinstance(state, dict):
+            raise TypeError(
+                "Cleaning state must be a dictionary."
+            )
+
+        required_keys = {
+            "columns",
+            "learned_parameters",
+        }
+
+        if set(state) != required_keys:
+            raise ValueError(
+                "Invalid cleaning state structure."
+            )
+
+        columns = state["columns"]
+        learned_parameters = state["learned_parameters"]
+
+        # Validate training columns.
+        if (
+            not isinstance(columns, list)
+            or not columns
+            or any(
+                not isinstance(column, str)
+                or not column
+                for column in columns
+            )
+            or len(columns) != len(set(columns))
+        ):
+            raise ValueError(
+                "Invalid training columns in cleaning state."
+            )
+
+        # Validate learned parameters.
+        if not isinstance(learned_parameters, dict):
+            raise TypeError(
+                "Learned cleaning parameters must be a dictionary."
+            )
+
+        configured_columns = set(
+            self.rules.missing_value_strategies
+        )
+
+        if set(learned_parameters) != configured_columns:
+            raise ValueError(
+                "Learned cleaning columns do not match "
+                "the configured cleaning rules."
+            )
+
+        validated_parameters = {}
+
+        for column, parameters in learned_parameters.items():
+
+            if column not in columns:
+                raise ValueError(
+                    f"Cleaning state references unknown "
+                    f"training column '{column}'."
+                )
+
+            if not isinstance(parameters, dict):
+                raise TypeError(
+                    f"Invalid cleaning parameters for '{column}'."
+                )
+
+            if set(parameters) != {"strategy", "value"}:
+                raise ValueError(
+                    f"Invalid parameter structure for '{column}'."
+                )
+
+            strategy = parameters["strategy"]
+            value = parameters["value"]
+
+            configured_strategy = (
+                self.rules.missing_value_strategies[column]
+            )
+
+            if strategy not in self.VALID_STRATEGIES:
+                raise ValueError(
+                    f"Unsupported restored strategy '{strategy}'."
+                )
+
+            if strategy != configured_strategy:
+                raise ValueError(
+                    f"Restored strategy for '{column}' "
+                    "does not match configured strategy."
+                )
+
+            if strategy == "drop_rows":
+
+                if value is not None:
+                    raise ValueError(
+                        f"drop_rows must have None as its "
+                        f"learned value for '{column}'."
+                    )
+
+            elif value is None:
+                raise ValueError(
+                    f"Missing learned value for '{column}'."
+                )
+
+            if strategy in ("mean", "median"):
+
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, Real)
+                    or not math.isfinite(float(value))
+                ):
+                    raise ValueError(
+                        f"Invalid numeric learned value "
+                        f"for '{column}'."
+                    )
+
+            validated_parameters[column] = {
+                "strategy": strategy,
+                "value": deepcopy(value),
+            }
+
+        # Commit only after all validations succeed.
+        self._columns = list(columns)
+
+        self._learned_parameters = validated_parameters
+
+        self._is_fitted = True
+
+        return self
 
 
 def clean_dataset(

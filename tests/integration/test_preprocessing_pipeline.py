@@ -356,3 +356,53 @@ def test_duplicate_removal_preserves_alignment():
     assert result.X.index.equals(result.y.index)
 
     assert result.y.tolist() == ["Yes", "No"]
+
+# ============================================================
+# TEST 13: COMPLETE PIPELINE STATE RESTORATION
+# ============================================================
+
+def test_pipeline_state_restoration():
+
+    train = training_dataset()
+    validation = validation_dataset()
+
+    # STEP 1: Create and fit the original pipeline.
+    original_pipeline = create_pipeline()
+
+    original_pipeline.fit(train)
+
+    # STEP 2: Save the learned pipeline state.
+    saved_state = original_pipeline.get_state()
+
+    # STEP 3: Create a completely new pipeline.
+    restored_pipeline = create_pipeline()
+
+    # STEP 4: Restore the saved state.
+    restored_pipeline.set_state(saved_state)
+
+    # STEP 5: Transform validation data using both pipelines.
+    original_result = original_pipeline.transform(
+        validation
+    )
+
+    restored_result = restored_pipeline.transform(
+        validation
+    )
+
+    # STEP 6: Compare transformed features.
+    pd.testing.assert_frame_equal(
+        original_result.X,
+        restored_result.X,
+    )
+
+    # STEP 7: Compare target values.
+    pd.testing.assert_series_equal(
+        original_result.y,
+        restored_result.y,
+    )
+
+    # STEP 8: Verify restored state.
+    assert restored_pipeline.get_state() == saved_state
+
+    # STEP 9: Verify restored pipeline is fitted.
+    assert restored_pipeline._is_fitted is True

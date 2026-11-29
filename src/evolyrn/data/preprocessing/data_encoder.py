@@ -67,6 +67,7 @@ class DataEncoder:
     - transform()
     - fit_transform()
     - get_state()
+    - set_state()
 
     The original DataFrame is never modified.
     """
@@ -94,7 +95,7 @@ class DataEncoder:
                 "Expected EncodingRules configuration."
             )
 
-        self.rules = rules
+        self.rules = deepcopy(rules)
 
         self._category_mappings = {}
         self._fitted = False
@@ -408,6 +409,181 @@ class DataEncoder:
             ),
             "handle_unknown": self.rules.handle_unknown,
         }
+
+    # --------------------------------------------------
+    # STATE RESTORATION
+    # --------------------------------------------------
+
+    def set_state(self, state: dict):
+        """
+        Restore previously learned encoding state.
+
+        The restored state must match the encoder configuration.
+        Validation is completed before modifying the current state.
+        """
+
+        if not isinstance(state, dict):
+            raise TypeError(
+                "Encoding state must be a dictionary."
+            )
+
+        required_keys = {
+            "fitted",
+            "strategies",
+            "category_mappings",
+            "handle_unknown",
+        }
+
+        if set(state.keys()) != required_keys:
+            raise ValueError(
+                "Invalid encoding state structure."
+            )
+
+        if state["fitted"] is not True:
+            raise ValueError(
+                "Cannot restore an encoder state that is not fitted."
+            )
+
+        strategies = state["strategies"]
+        mappings = state["category_mappings"]
+        handle_unknown = state["handle_unknown"]
+
+        if not isinstance(strategies, dict):
+            raise TypeError(
+                "State strategies must be a dictionary."
+            )
+
+        if not isinstance(mappings, dict):
+            raise TypeError(
+                "Category mappings must be a dictionary."
+            )
+
+        if strategies != self.rules.strategies:
+            raise ValueError(
+                "Restored strategies do not match "
+                "the current encoder configuration."
+            )
+
+        if handle_unknown != self.rules.handle_unknown:
+            raise ValueError(
+                "Restored handle_unknown policy does not "
+                "match the current encoder configuration."
+            )
+
+        if handle_unknown not in self.VALID_UNKNOWN_POLICIES:
+            raise ValueError(
+                "Invalid handle_unknown policy in restored state."
+            )
+
+        if set(mappings.keys()) != set(strategies.keys()):
+            raise ValueError(
+                "Category mappings do not match configured columns."
+            )
+
+        validated_mappings = {}
+
+        for column, strategy in strategies.items():
+
+            if strategy not in self.VALID_STRATEGIES:
+                raise ValueError(
+                    f"Unsupported encoding strategy '{strategy}'."
+                )
+
+            mapping = mappings[column]
+
+            if not isinstance(mapping, dict):
+                raise TypeError(
+                    f"Category mapping for '{column}' "
+                    "must be a dictionary."
+                )
+
+            if not mapping:
+                raise ValueError(
+                    f"Category mapping for '{column}' cannot be empty."
+                )
+
+            values = list(mapping.values())
+
+            # One-Hot Encoding
+            if strategy == "one_hot":
+
+                if not all(
+                    isinstance(value, str) and value
+                    for value in values
+                ):
+                    raise ValueError(
+                        f"Invalid one-hot mapping for '{column}'."
+                    )
+
+                if len(values) != len(set(values)):
+                    raise ValueError(
+                        f"Duplicate generated column names "
+                        f"in mapping for '{column}'."
+                    )
+
+                expected_names = {
+                    f"{column}_{category}"
+                    for category in mapping
+                }
+
+                if set(values) != expected_names:
+                    raise ValueError(
+                        f"One-hot mapping contains unexpected "
+                        f"column names for '{column}'."
+                    )
+
+            # Label and Ordinal Encoding
+            elif strategy in {"label", "ordinal"}:
+
+                if not all(
+                    isinstance(value, int)
+                    and not isinstance(value, bool)
+                    and value >= 0
+                    for value in values
+                ):
+                    raise ValueError(
+                        f"Invalid numeric mapping for '{column}'."
+                    )
+
+                if sorted(values) != list(range(len(values))):
+                    raise ValueError(
+                        f"Mapping indices for '{column}' "
+                        "must be consecutive starting from zero."
+                    )
+
+            # Ordinal mapping must match configured category order.
+            if strategy == "ordinal":
+
+                configured_categories = (
+                    self.rules.ordinal_categories.get(column)
+                )
+
+                if configured_categories is None:
+                    raise ValueError(
+                        f"Ordinal category order not provided "
+                        f"for '{column}'."
+                    )
+
+                expected_mapping = {
+                    category: index
+                    for index, category in enumerate(
+                        configured_categories
+                    )
+                }
+
+                if mapping != expected_mapping:
+                    raise ValueError(
+                        f"Restored ordinal mapping for '{column}' "
+                        "does not match configured category order."
+                    )
+
+            validated_mappings[column] = deepcopy(mapping)
+
+        # Commit restored state only after all validation succeeds.
+        self._category_mappings = validated_mappings
+        self._fitted = True
+
+        return self
 
 
 # ------------------------------------------------------
