@@ -1,23 +1,25 @@
-
 import pandas as pd
 
 from evolyrn.data.preprocessing.data_cleaner import (
-    DataCleaner,
     CleaningRules,
+    DataCleaner,
 )
 
-
 # 1. Create training dataset.
-train = pd.DataFrame({
-    "Age": [20, 25, 30, 35, None],
-    "Salary": [20000, 30000, 40000, 50000, 60000],
-})
+train = pd.DataFrame(
+    {
+        "Age": [20, 25, 30, 35, None],
+        "Salary": [20000, 30000, 40000, 50000, 60000],
+    }
+)
 
 # 2. Create validation dataset.
-validation = pd.DataFrame({
-    "Age": [None, 40],
-    "Salary": [None, 70000],
-})
+validation = pd.DataFrame(
+    {
+        "Age": [None, 40],
+        "Salary": [None, 70000],
+    }
+)
 
 # Preserve original datasets for verification.
 original_train = train.copy(deep=True)
@@ -79,13 +81,17 @@ print("\nALL DATA CLEANER LIFECYCLE CHECKS PASSED!")
 
 print("\n========== CATEGORICAL CLEANING TEST ==========")
 
-train_categorical = pd.DataFrame({
-    "City": ["Delhi", "Mumbai", "Delhi", None, "Delhi"],
-})
+train_categorical = pd.DataFrame(
+    {
+        "City": ["Delhi", "Mumbai", "Delhi", None, "Delhi"],
+    }
+)
 
-validation_categorical = pd.DataFrame({
-    "City": ["Chennai", None, "Mumbai"],
-})
+validation_categorical = pd.DataFrame(
+    {
+        "City": ["Chennai", None, "Mumbai"],
+    }
+)
 
 categorical_rules = CleaningRules(
     missing_value_strategies={
@@ -97,14 +103,10 @@ categorical_rules = CleaningRules(
 categorical_cleaner = DataCleaner(categorical_rules)
 
 # Learn mode from training data.
-categorical_train_result = (
-    categorical_cleaner.fit_transform(train_categorical)
-)
+categorical_train_result = categorical_cleaner.fit_transform(train_categorical)
 
 # Reuse learned mode on validation data.
-categorical_validation_result = (
-    categorical_cleaner.transform(validation_categorical)
-)
+categorical_validation_result = categorical_cleaner.transform(validation_categorical)
 
 print("Learned state:")
 print(categorical_cleaner.get_state())
@@ -113,22 +115,12 @@ print("\nCleaned validation data:")
 print(categorical_validation_result.dataframe)
 
 # Verify learned mode.
-assert (
-    categorical_cleaner.get_state()
-    ["learned_parameters"]["City"]["value"]
-    == "Delhi"
-)
+assert categorical_cleaner.get_state()["learned_parameters"]["City"]["value"] == "Delhi"
 
 # Verify missing category is replaced using training mode.
-assert (
-    categorical_validation_result.dataframe.loc[1, "City"]
-    == "Delhi"
-)
+assert categorical_validation_result.dataframe.loc[1, "City"] == "Delhi"
 
 # Verify previously unseen category remains unchanged.
-assert (
-    categorical_validation_result.dataframe.loc[0, "City"]
-    == "Chennai"
-)
+assert categorical_validation_result.dataframe.loc[0, "City"] == "Chennai"
 
 print("\nCATEGORICAL LIFECYCLE TEST PASSED!")

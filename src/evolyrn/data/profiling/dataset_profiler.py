@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,9 +43,7 @@ def profile_dataset(dataframe: pd.DataFrame) -> DatasetProfile:
     row_count = len(dataframe)
     column_count = len(dataframe.columns)
 
-    memory_usage = int(
-        dataframe.memory_usage(index=True, deep=True).sum()
-    )
+    memory_usage = int(dataframe.memory_usage(index=True, deep=True).sum())
 
     duplicate_rows = int(dataframe.duplicated().sum())
 
@@ -58,16 +55,11 @@ def profile_dataset(dataframe: pd.DataFrame) -> DatasetProfile:
     )
 
     for column in dataframe.columns:
-
         series = dataframe[column]
 
         missing_count = int(series.isna().sum())
 
-        missing_percentage = (
-            (missing_count / row_count) * 100
-            if row_count > 0
-            else 0.0
-        )
+        missing_percentage = (missing_count / row_count) * 100 if row_count > 0 else 0.0
 
         unique_count = int(series.nunique(dropna=True))
 
@@ -75,31 +67,20 @@ def profile_dataset(dataframe: pd.DataFrame) -> DatasetProfile:
 
         # Numerical column profiling.
         if pd.api.types.is_numeric_dtype(series):
-
             statistics = {
-                "mean": float(series.mean())
-                if series.notna().any() else None,
-
-                "median": float(series.median())
-                if series.notna().any() else None,
-
-                "minimum": float(series.min())
-                if series.notna().any() else None,
-
-                "maximum": float(series.max())
-                if series.notna().any() else None,
-
+                "mean": float(series.mean()) if series.notna().any() else None,
+                "median": float(series.median()) if series.notna().any() else None,
+                "minimum": float(series.min()) if series.notna().any() else None,
+                "maximum": float(series.max()) if series.notna().any() else None,
                 "standard_deviation": float(series.std())
-                if series.notna().any() else None,
+                if series.notna().any()
+                else None,
             }
 
         # Categorical column profiling.
         else:
-
             statistics = {
-                "top_values": series.value_counts(
-                    dropna=True
-                ).head(5).to_dict()
+                "top_values": series.value_counts(dropna=True).head(5).to_dict()
             }
 
         column_profile = ColumnProfile(

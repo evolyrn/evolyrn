@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -9,27 +8,25 @@ from evolyrn.preparation.feature_preparer import (
 
 
 def sample_dataframe():
-    return pd.DataFrame({
-        "Age": [25, 35, 40],
-        "Income": [50000, 70000, 90000],
-        "Customer ID": ["C101", "C102", "C103"],
-        "Purchased": ["Yes", "No", "Yes"],
-    })
+    return pd.DataFrame(
+        {
+            "Age": [25, 35, 40],
+            "Income": [50000, 70000, 90000],
+            "Customer ID": ["C101", "C102", "C103"],
+            "Purchased": ["Yes", "No", "Yes"],
+        }
+    )
 
 
 def test_default_feature_selection():
 
     df = sample_dataframe()
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     result = prepare_features(df, rules)
 
-    assert list(result.X.columns) == [
-        "Age", "Income", "Customer ID"
-    ]
+    assert list(result.X.columns) == ["Age", "Income", "Customer ID"]
 
     assert result.y.tolist() == ["Yes", "No", "Yes"]
 
@@ -39,15 +36,12 @@ def test_exclude_irrelevant_columns():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        exclude_columns=["Customer ID"]
+        target_column="Purchased", exclude_columns=["Customer ID"]
     )
 
     result = prepare_features(df, rules)
 
-    assert list(result.X.columns) == [
-        "Age", "Income"
-    ]
+    assert list(result.X.columns) == ["Age", "Income"]
 
 
 def test_explicit_feature_selection():
@@ -55,15 +49,12 @@ def test_explicit_feature_selection():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=["Age", "Income"]
+        target_column="Purchased", feature_columns=["Age", "Income"]
     )
 
     result = prepare_features(df, rules)
 
-    assert list(result.X.columns) == [
-        "Age", "Income"
-    ]
+    assert list(result.X.columns) == ["Age", "Income"]
 
 
 def test_feature_selection_order_preserved():
@@ -71,24 +62,19 @@ def test_feature_selection_order_preserved():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=["Income", "Age"]
+        target_column="Purchased", feature_columns=["Income", "Age"]
     )
 
     result = prepare_features(df, rules)
 
-    assert list(result.X.columns) == [
-        "Income", "Age"
-    ]
+    assert list(result.X.columns) == ["Income", "Age"]
 
 
 def test_missing_target_column_rejected():
 
     df = sample_dataframe()
 
-    rules = FeaturePreparationRules(
-        target_column="Revenue"
-    )
+    rules = FeaturePreparationRules(target_column="Revenue")
 
     with pytest.raises(ValueError, match="does not exist"):
         prepare_features(df, rules)
@@ -99,8 +85,7 @@ def test_missing_feature_column_rejected():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=["Age", "Salary"]
+        target_column="Purchased", feature_columns=["Age", "Salary"]
     )
 
     with pytest.raises(ValueError, match="does not exist"):
@@ -112,8 +97,7 @@ def test_missing_excluded_column_rejected():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        exclude_columns=["Unknown"]
+        target_column="Purchased", exclude_columns=["Unknown"]
     )
 
     with pytest.raises(ValueError, match="does not exist"):
@@ -125,8 +109,7 @@ def test_target_column_cannot_be_excluded():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        exclude_columns=["Purchased"]
+        target_column="Purchased", exclude_columns=["Purchased"]
     )
 
     with pytest.raises(ValueError, match="cannot be excluded"):
@@ -138,8 +121,7 @@ def test_target_column_cannot_be_feature():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=["Age", "Purchased"]
+        target_column="Purchased", feature_columns=["Age", "Purchased"]
     )
 
     with pytest.raises(ValueError, match="cannot be used as a feature"):
@@ -153,7 +135,7 @@ def test_feature_and_exclusion_conflict_rejected():
     rules = FeaturePreparationRules(
         target_column="Purchased",
         feature_columns=["Age", "Income"],
-        exclude_columns=["Income"]
+        exclude_columns=["Income"],
     )
 
     with pytest.raises(ValueError, match="also be excluded"):
@@ -164,10 +146,7 @@ def test_empty_feature_selection_rejected():
 
     df = sample_dataframe()
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=[]
-    )
+    rules = FeaturePreparationRules(target_column="Purchased", feature_columns=[])
 
     with pytest.raises(ValueError, match="At least one feature"):
         prepare_features(df, rules)
@@ -175,13 +154,9 @@ def test_empty_feature_selection_rejected():
 
 def test_no_available_features_rejected():
 
-    df = pd.DataFrame({
-        "Purchased": ["Yes", "No"]
-    })
+    df = pd.DataFrame({"Purchased": ["Yes", "No"]})
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     with pytest.raises(ValueError, match="No feature columns"):
         prepare_features(df, rules)
@@ -191,9 +166,7 @@ def test_empty_dataframe_rejected():
 
     df = pd.DataFrame()
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     with pytest.raises(ValueError, match="empty DataFrame"):
         prepare_features(df, rules)
@@ -201,15 +174,10 @@ def test_empty_dataframe_rejected():
 
 def test_non_dataframe_input_rejected():
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     with pytest.raises(TypeError, match="Pandas DataFrame"):
-        prepare_features(
-            ["Yes", "No"],
-            rules
-        )
+        prepare_features(["Yes", "No"], rules)
 
 
 def test_invalid_rules_configuration_rejected():
@@ -222,14 +190,9 @@ def test_invalid_rules_configuration_rejected():
 
 def test_duplicate_dataframe_columns_rejected():
 
-    df = pd.DataFrame(
-        [[25, 50000, "Yes"]],
-        columns=["Age", "Age", "Purchased"]
-    )
+    df = pd.DataFrame([[25, 50000, "Yes"]], columns=["Age", "Age", "Purchased"])
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     with pytest.raises(ValueError, match="unique column names"):
         prepare_features(df, rules)
@@ -240,8 +203,7 @@ def test_duplicate_feature_columns_rejected():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=["Age", "Age"]
+        target_column="Purchased", feature_columns=["Age", "Age"]
     )
 
     with pytest.raises(ValueError, match="Duplicate columns"):
@@ -253,8 +215,7 @@ def test_duplicate_excluded_columns_rejected():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        exclude_columns=["Age", "Age"]
+        target_column="Purchased", exclude_columns=["Age", "Age"]
     )
 
     with pytest.raises(ValueError, match="Duplicate columns"):
@@ -266,25 +227,23 @@ def test_preparation_report():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        exclude_columns=["Customer ID"]
+        target_column="Purchased", exclude_columns=["Customer ID"]
     )
 
     result = prepare_features(df, rules)
 
     assert result.report.original_columns == [
-        "Age", "Income", "Customer ID", "Purchased"
+        "Age",
+        "Income",
+        "Customer ID",
+        "Purchased",
     ]
 
-    assert result.report.feature_columns == [
-        "Age", "Income"
-    ]
+    assert result.report.feature_columns == ["Age", "Income"]
 
     assert result.report.target_column == "Purchased"
 
-    assert result.report.excluded_columns == [
-        "Customer ID"
-    ]
+    assert result.report.excluded_columns == ["Customer ID"]
 
     assert result.report.rows_processed == 3
 
@@ -296,8 +255,7 @@ def test_original_dataframe_not_modified():
     original = df.copy(deep=True)
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        exclude_columns=["Customer ID"]
+        target_column="Purchased", exclude_columns=["Customer ID"]
     )
 
     prepare_features(df, rules)
@@ -309,9 +267,7 @@ def test_result_is_independent_of_original_dataframe():
 
     df = sample_dataframe()
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     result = prepare_features(df, rules)
 
@@ -324,9 +280,7 @@ def test_feature_and_target_row_alignment():
 
     df = sample_dataframe()
 
-    rules = FeaturePreparationRules(
-        target_column="Purchased"
-    )
+    rules = FeaturePreparationRules(target_column="Purchased")
 
     result = prepare_features(df, rules)
 
@@ -340,19 +294,13 @@ def test_feature_target_values():
     df = sample_dataframe()
 
     rules = FeaturePreparationRules(
-        target_column="Purchased",
-        feature_columns=["Age", "Income"]
+        target_column="Purchased", feature_columns=["Age", "Income"]
     )
 
     result = prepare_features(df, rules)
 
     assert result.X["Age"].tolist() == [25, 35, 40]
 
-    assert result.X["Income"].tolist() == [
-        50000, 70000, 90000
-    ]
+    assert result.X["Income"].tolist() == [50000, 70000, 90000]
 
-    assert result.y.tolist() == [
-        "Yes", "No", "Yes"
-    ]
-
+    assert result.y.tolist() == ["Yes", "No", "Yes"]

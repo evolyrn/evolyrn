@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -10,11 +9,13 @@ from evolyrn.data.validation.dataset_validator import (
 
 def test_valid_dataset_returns_clean_report():
 
-    df = pd.DataFrame({
-        "name": ["John", "Jane"],
-        "age": [25, 30],
-        "salary": [30000, 50000],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane"],
+            "age": [25, 30],
+            "salary": [30000, 50000],
+        }
+    )
 
     report = validate_dataset(df)
 
@@ -26,10 +27,12 @@ def test_valid_dataset_returns_clean_report():
 
 def test_missing_values_are_reported():
 
-    df = pd.DataFrame({
-        "name": ["John", None],
-        "age": [25, 30],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", None],
+            "age": [25, 30],
+        }
+    )
 
     report = validate_dataset(df)
 
@@ -38,13 +41,13 @@ def test_missing_values_are_reported():
 
 def test_non_nullable_column_generates_error():
 
-    df = pd.DataFrame({
-        "name": ["John", None],
-    })
-
-    rules = ValidationRules(
-        non_nullable_columns=("name",)
+    df = pd.DataFrame(
+        {
+            "name": ["John", None],
+        }
     )
+
+    rules = ValidationRules(non_nullable_columns=("name",))
 
     report = validate_dataset(df, rules)
 
@@ -53,10 +56,12 @@ def test_non_nullable_column_generates_error():
 
 def test_duplicate_rows_are_detected():
 
-    df = pd.DataFrame({
-        "name": ["John", "John"],
-        "age": [25, 25],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "John"],
+            "age": [25, 25],
+        }
+    )
 
     report = validate_dataset(df)
 
@@ -65,10 +70,12 @@ def test_duplicate_rows_are_detected():
 
 def test_empty_columns_are_detected():
 
-    df = pd.DataFrame({
-        "name": ["John", "Jane"],
-        "age": [None, None],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane"],
+            "age": [None, None],
+        }
+    )
 
     report = validate_dataset(df)
 
@@ -77,13 +84,13 @@ def test_empty_columns_are_detected():
 
 def test_required_column_is_checked():
 
-    df = pd.DataFrame({
-        "name": ["John"],
-    })
-
-    rules = ValidationRules(
-        required_columns=("name", "age")
+    df = pd.DataFrame(
+        {
+            "name": ["John"],
+        }
     )
+
+    rules = ValidationRules(required_columns=("name", "age"))
 
     report = validate_dataset(df, rules)
 
@@ -92,19 +99,18 @@ def test_required_column_is_checked():
 
 def test_numeric_range_violation_is_detected():
 
-    df = pd.DataFrame({
-        "age": [25, 150, 30],
-    })
-
-    rules = ValidationRules(
-        numeric_ranges={"age": (18, 100)}
+    df = pd.DataFrame(
+        {
+            "age": [25, 150, 30],
+        }
     )
+
+    rules = ValidationRules(numeric_ranges={"age": (18, 100)})
 
     report = validate_dataset(df, rules)
 
     issue = next(
-        issue for issue in report.issues
-        if issue.code == "numeric_range_violation"
+        issue for issue in report.issues if issue.code == "numeric_range_violation"
     )
 
     assert issue.count == 1
@@ -112,27 +118,26 @@ def test_numeric_range_violation_is_detected():
 
 def test_non_numeric_values_are_detected():
 
-    df = pd.DataFrame({
-        "age": [25, "unknown", 30],
-    })
-
-    rules = ValidationRules(
-        numeric_ranges={"age": (18, 100)}
+    df = pd.DataFrame(
+        {
+            "age": [25, "unknown", 30],
+        }
     )
+
+    rules = ValidationRules(numeric_ranges={"age": (18, 100)})
 
     report = validate_dataset(df, rules)
 
-    assert any(
-        issue.code == "invalid_numeric_values"
-        for issue in report.issues
-    )
+    assert any(issue.code == "invalid_numeric_values" for issue in report.issues)
 
 
 def test_original_dataframe_is_not_modified():
 
-    df = pd.DataFrame({
-        "name": ["John", None],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", None],
+        }
+    )
 
     original = df.copy(deep=True)
 

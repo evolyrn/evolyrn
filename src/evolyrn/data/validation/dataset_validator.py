@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -101,17 +100,12 @@ def validate_dataset(
 
     # Check missing values and empty columns.
     for column in dataframe.columns:
-
         missing_count = int(dataframe[column].isna().sum())
 
         if missing_count > 0:
             report.missing_values[column] = missing_count
 
-            severity = (
-                "error"
-                if column in rules.non_nullable_columns
-                else "warning"
-            )
+            severity = "error" if column in rules.non_nullable_columns else "warning"
 
             report.issues.append(
                 ValidationIssue(
@@ -124,10 +118,7 @@ def validate_dataset(
             )
 
         # Check whether an entire column is empty.
-        if (
-            rules.check_empty_columns
-            and dataframe[column].isna().all()
-        ):
+        if rules.check_empty_columns and dataframe[column].isna().all():
             report.empty_columns.append(column)
 
             report.issues.append(
@@ -157,7 +148,6 @@ def validate_dataset(
 
     # Check configurable numeric ranges.
     for column, limits in rules.numeric_ranges.items():
-
         if column not in dataframe.columns:
             report.issues.append(
                 ValidationIssue(
@@ -171,21 +161,13 @@ def validate_dataset(
 
         minimum, maximum = limits
 
-        if (
-            minimum is not None
-            and maximum is not None
-            and minimum > maximum
-        ):
-            raise ValueError(
-                f"Invalid numeric range configured for '{column}'."
-            )
+        if minimum is not None and maximum is not None and minimum > maximum:
+            raise ValueError(f"Invalid numeric range configured for '{column}'.")
 
         original = dataframe[column]
         numeric = pd.to_numeric(original, errors="coerce")
 
-        invalid_count = int(
-            (original.notna() & numeric.isna()).sum()
-        )
+        invalid_count = int((original.notna() & numeric.isna()).sum())
 
         if invalid_count > 0:
             report.issues.append(

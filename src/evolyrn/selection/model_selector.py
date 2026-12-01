@@ -1,6 +1,5 @@
-
-from dataclasses import dataclass, field
 import math
+from dataclasses import dataclass, field
 
 from evolyrn.evaluation.model_evaluator import (
     ModelEvaluationReport,
@@ -52,9 +51,7 @@ class ModelSelectionReport:
 
     candidate_count: int = 0
 
-    rankings: list[ModelSelectionEntry] = field(
-        default_factory=list
-    )
+    rankings: list[ModelSelectionEntry] = field(default_factory=list)
 
 
 @dataclass
@@ -91,17 +88,13 @@ def select_best_model(
 
     # Validate configuration.
     if not isinstance(rules, ModelSelectionRules):
-        raise TypeError(
-            "Expected ModelSelectionRules configuration."
-        )
+        raise TypeError("Expected ModelSelectionRules configuration.")
 
     if rules.task_type not in (
         "classification",
         "regression",
     ):
-        raise ValueError(
-            "task_type must be 'classification' or 'regression'."
-        )
+        raise ValueError("task_type must be 'classification' or 'regression'.")
 
     # Define supported evaluation metrics.
     supported_metrics = {
@@ -123,16 +116,11 @@ def select_best_model(
     metric_name = rules.metric_name
 
     if metric_name is None:
-        metric_name = (
-            "f1_score"
-            if rules.task_type == "classification"
-            else "rmse"
-        )
+        metric_name = "f1_score" if rules.task_type == "classification" else "rmse"
 
     if metric_name not in supported_metrics[rules.task_type]:
         raise ValueError(
-            f"Metric '{metric_name}' is not supported "
-            f"for {rules.task_type}."
+            f"Metric '{metric_name}' is not supported for {rules.task_type}."
         )
 
     # Determine metric optimization direction.
@@ -146,46 +134,32 @@ def select_best_model(
 
     # Validate candidates.
     if not isinstance(candidates, list):
-        raise TypeError(
-            "Expected candidates to be a list."
-        )
+        raise TypeError("Expected candidates to be a list.")
 
     if not candidates:
-        raise ValueError(
-            "At least one model candidate is required."
-        )
+        raise ValueError("At least one model candidate is required.")
 
     candidate_names = []
     scored_candidates = []
 
     for candidate in candidates:
-
         if not isinstance(candidate, ModelSelectionCandidate):
-            raise TypeError(
-                "Every candidate must be a "
-                "ModelSelectionCandidate."
-            )
+            raise TypeError("Every candidate must be a ModelSelectionCandidate.")
 
         if (
             not isinstance(candidate.model_type, str)
             or not candidate.model_type.strip()
         ):
-            raise ValueError(
-                "Candidate model_type must be a non-empty string."
-            )
+            raise ValueError("Candidate model_type must be a non-empty string.")
 
         if candidate.model_type in candidate_names:
-            raise ValueError(
-                f"Duplicate model candidate: "
-                f"{candidate.model_type}."
-            )
+            raise ValueError(f"Duplicate model candidate: {candidate.model_type}.")
 
         candidate_names.append(candidate.model_type)
 
         # Validate model.
-        if (
-            not hasattr(candidate.model, "predict")
-            or not callable(candidate.model.predict)
+        if not hasattr(candidate.model, "predict") or not callable(
+            candidate.model.predict
         ):
             raise TypeError(
                 f"Candidate '{candidate.model_type}' "
@@ -197,10 +171,7 @@ def select_best_model(
             candidate.evaluation_report,
             ModelEvaluationReport,
         ):
-            raise TypeError(
-                "Expected ModelEvaluationReport "
-                "for every candidate."
-            )
+            raise TypeError("Expected ModelEvaluationReport for every candidate.")
 
         if candidate.evaluation_report.task_type != rules.task_type:
             raise ValueError(
@@ -215,13 +186,19 @@ def select_best_model(
             None,
         )
 
-        if (
-            isinstance(score, bool)
-            or not isinstance(score, (int, float))
-        ):
+        if score is None:
             raise ValueError(
                 f"Candidate '{candidate.model_type}' "
-                f"has an invalid or missing {metric_name} score."
+                f"is missing the {metric_name} score."
+            )
+
+        if isinstance(score, bool) or not isinstance(
+            score,
+            (int, float),
+        ):
+            raise TypeError(
+                f"Candidate '{candidate.model_type}' "
+                f"has an invalid {metric_name} score type."
             )
 
         score = float(score)
@@ -251,9 +228,7 @@ def select_best_model(
     best_score = rankings[0].score
 
     selected_candidate = next(
-        candidate
-        for candidate in candidates
-        if candidate.model_type == best_model_type
+        candidate for candidate in candidates if candidate.model_type == best_model_type
     )
 
     # Generate selection report.
@@ -273,4 +248,3 @@ def select_best_model(
         metric_name=metric_name,
         report=report,
     )
-

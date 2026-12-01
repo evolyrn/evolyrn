@@ -1,8 +1,8 @@
-
+import math
 from copy import deepcopy
 from dataclasses import dataclass, field
 from numbers import Real
-import math
+from typing import ClassVar
 
 import pandas as pd
 from pandas.api.types import is_numeric_dtype
@@ -10,50 +10,30 @@ from pandas.api.types import is_numeric_dtype
 
 @dataclass
 class CleaningRules:
-    """
-    Configurable rules for dataset cleaning.
-    """
+    """Configurable rules for dataset cleaning."""
 
-    missing_value_strategies: dict[str, str] = field(
-        default_factory=dict
-    )
-
-    fill_values: dict[str, object] = field(
-        default_factory=dict
-    )
-
+    missing_value_strategies: dict[str, str] = field(default_factory=dict)
+    fill_values: dict[str, object] = field(default_factory=dict)
     remove_duplicates: bool = True
     duplicate_keep: str = "first"
 
 
 @dataclass
 class CleaningReport:
-    """
-    Contains the complete dataset cleaning results.
-    """
+    """Contains the complete dataset cleaning results."""
 
     original_row_count: int
     final_row_count: int
-
-    missing_values_before: dict[str, int] = field(
-        default_factory=dict
-    )
-
-    missing_values_after: dict[str, int] = field(
-        default_factory=dict
-    )
-
+    missing_values_before: dict[str, int] = field(default_factory=dict)
+    missing_values_after: dict[str, int] = field(default_factory=dict)
     duplicate_rows_before: int = 0
     duplicates_removed: int = 0
-
     rows_removed_missing: int = 0
 
 
 @dataclass
 class CleaningResult:
-    """
-    Contains the cleaned dataset and cleaning report.
-    """
+    """Contains the cleaned dataset and cleaning report."""
 
     dataframe: pd.DataFrame
     report: CleaningReport
@@ -80,7 +60,7 @@ class DataCleaner:
     The original DataFrame is never modified.
     """
 
-    VALID_STRATEGIES = {
+    VALID_STRATEGIES: ClassVar[set[str]] = {
         "mean",
         "median",
         "mode",
@@ -96,9 +76,7 @@ class DataCleaner:
             rules = CleaningRules()
 
         if not isinstance(rules, CleaningRules):
-            raise TypeError(
-                "Expected CleaningRules configuration."
-            )
+            raise TypeError("Expected CleaningRules configuration.")
 
         self.rules = deepcopy(rules)
 
@@ -113,14 +91,10 @@ class DataCleaner:
         """Validate input DataFrame."""
 
         if not isinstance(dataframe, pd.DataFrame):
-            raise TypeError(
-                "Expected a Pandas DataFrame."
-            )
+            raise TypeError("Expected a Pandas DataFrame.")
 
         if not dataframe.columns.is_unique:
-            raise ValueError(
-                "DataFrame must have unique column names."
-            )
+            raise ValueError("DataFrame must have unique column names.")
 
     def _validate_rules(
         self,
@@ -132,27 +106,16 @@ class DataCleaner:
             "first",
             "last",
         ):
-            raise ValueError(
-                "duplicate_keep must be either 'first' or 'last'."
-            )
+            raise ValueError("duplicate_keep must be either 'first' or 'last'.")
 
-        for column, strategy in (
-            self.rules.missing_value_strategies.items()
-        ):
-
+        for column, strategy in self.rules.missing_value_strategies.items():
             if column not in dataframe.columns:
-                raise ValueError(
-                    f"Cleaning rule references unknown "
-                    f"column '{column}'."
-                )
+                raise ValueError(f"Cleaning rule references unknown column '{column}'.")
 
             if strategy not in self.VALID_STRATEGIES:
-                raise ValueError(
-                    f"Unsupported cleaning strategy '{strategy}'."
-                )
+                raise ValueError(f"Unsupported cleaning strategy '{strategy}'.")
 
             if strategy in ("mean", "median"):
-
                 if dataframe[column].isna().all():
                     raise ValueError(
                         f"Cannot calculate {strategy} for "
@@ -162,55 +125,35 @@ class DataCleaner:
 
                 if not is_numeric_dtype(dataframe[column]):
                     raise TypeError(
-                        f"Strategy '{strategy}' requires "
-                        f"a numeric column: '{column}'."
+                        f"Strategy '{strategy}' requires a numeric column: '{column}'."
                     )
 
-            if (
-                strategy == "constant"
-                and column not in self.rules.fill_values
-            ):
-                raise ValueError(
-                    f"Constant fill value not provided "
-                    f"for '{column}'."
-                )
+            if strategy == "constant" and column not in self.rules.fill_values:
+                raise ValueError(f"Constant fill value not provided for '{column}'.")
 
     def fit(
         self,
         dataframe: pd.DataFrame,
     ) -> "DataCleaner":
-        """
-        Learn cleaning parameters from training data.
-        """
+        """Learn cleaning parameters from training data."""
 
         self._validate_dataframe(dataframe)
         self._validate_rules(dataframe)
 
         learned_parameters = {}
 
-        for column, strategy in (
-            self.rules.missing_value_strategies.items()
-        ):
-
+        for column, strategy in self.rules.missing_value_strategies.items():
             if strategy == "mean":
-                value = float(
-                    dataframe[column].mean()
-                )
+                value = float(dataframe[column].mean())
 
             elif strategy == "median":
-                value = float(
-                    dataframe[column].median()
-                )
+                value = float(dataframe[column].median())
 
             elif strategy == "mode":
-
                 modes = dataframe[column].mode()
 
                 if modes.empty:
-                    raise ValueError(
-                        f"Cannot calculate mode for "
-                        f"column '{column}'."
-                    )
+                    raise ValueError(f"Cannot calculate mode for column '{column}'.")
 
                 value = modes.iloc[0]
 
@@ -239,16 +182,12 @@ class DataCleaner:
         self,
         dataframe: pd.DataFrame,
     ) -> CleaningResult:
-        """
-        Apply previously learned cleaning parameters.
-        """
+        """Apply previously learned cleaning parameters."""
 
         self._validate_dataframe(dataframe)
 
         if not self._is_fitted:
-            raise RuntimeError(
-                "DataCleaner must be fitted before transformation."
-            )
+            raise RuntimeError("DataCleaner must be fitted before transformation.")
 
         if list(dataframe.columns) != self._columns:
             raise ValueError(
@@ -264,17 +203,12 @@ class DataCleaner:
             if count > 0
         }
 
-        duplicate_count_before = int(
-            dataframe.duplicated().sum()
-        )
+        duplicate_count_before = int(dataframe.duplicated().sum())
 
         cleaned = dataframe.copy(deep=True)
 
         # Apply learned cleaning parameters.
-        for column, parameters in (
-            self._learned_parameters.items()
-        ):
-
+        for column, parameters in self._learned_parameters.items():
             strategy = parameters["strategy"]
             value = parameters["value"]
 
@@ -284,30 +218,19 @@ class DataCleaner:
                 "mode",
                 "constant",
             ):
-                cleaned[column] = cleaned[column].fillna(
-                    value
-                )
+                cleaned[column] = cleaned[column].fillna(value)
 
             elif strategy == "drop_rows":
-                cleaned = cleaned.dropna(
-                    subset=[column]
-                )
+                cleaned = cleaned.dropna(subset=[column])
 
-        rows_removed_missing = (
-            original_row_count - len(cleaned)
-        )
+        rows_removed_missing = original_row_count - len(cleaned)
 
         rows_before_duplicate_removal = len(cleaned)
 
         if self.rules.remove_duplicates:
+            cleaned = cleaned.drop_duplicates(keep=self.rules.duplicate_keep)
 
-            cleaned = cleaned.drop_duplicates(
-                keep=self.rules.duplicate_keep
-            )
-
-        duplicates_removed = (
-            rows_before_duplicate_removal - len(cleaned)
-        )
+        duplicates_removed = rows_before_duplicate_removal - len(cleaned)
 
         missing_after = {
             column: int(count)
@@ -334,29 +257,21 @@ class DataCleaner:
         self,
         dataframe: pd.DataFrame,
     ) -> CleaningResult:
-        """
-        Learn cleaning parameters and transform training data.
-        """
+        """Learn cleaning parameters and transform training data."""
 
         self.fit(dataframe)
 
         return self.transform(dataframe)
 
     def get_state(self) -> dict:
-        """
-        Return a copy of the learned cleaning state.
-        """
+        """Return a copy of the learned cleaning state."""
 
         if not self._is_fitted:
-            raise RuntimeError(
-                "DataCleaner must be fitted before retrieving state."
-            )
+            raise RuntimeError("DataCleaner must be fitted before retrieving state.")
 
         return {
             "columns": list(self._columns),
-            "learned_parameters": deepcopy(
-                self._learned_parameters
-            ),
+            "learned_parameters": deepcopy(self._learned_parameters),
         }
 
     def set_state(
@@ -371,9 +286,7 @@ class DataCleaner:
         """
 
         if not isinstance(state, dict):
-            raise TypeError(
-                "Cleaning state must be a dictionary."
-            )
+            raise TypeError("Cleaning state must be a dictionary.")
 
         required_keys = {
             "columns",
@@ -381,9 +294,7 @@ class DataCleaner:
         }
 
         if set(state) != required_keys:
-            raise ValueError(
-                "Invalid cleaning state structure."
-            )
+            raise ValueError("Invalid cleaning state structure.")
 
         columns = state["columns"]
         learned_parameters = state["learned_parameters"]
@@ -392,64 +303,43 @@ class DataCleaner:
         if (
             not isinstance(columns, list)
             or not columns
-            or any(
-                not isinstance(column, str)
-                or not column
-                for column in columns
-            )
+            or any(not isinstance(column, str) or not column for column in columns)
             or len(columns) != len(set(columns))
         ):
-            raise ValueError(
-                "Invalid training columns in cleaning state."
-            )
+            raise ValueError("Invalid training columns in cleaning state.")
 
         # Validate learned parameters.
         if not isinstance(learned_parameters, dict):
-            raise TypeError(
-                "Learned cleaning parameters must be a dictionary."
-            )
+            raise TypeError("Learned cleaning parameters must be a dictionary.")
 
-        configured_columns = set(
-            self.rules.missing_value_strategies
-        )
+        configured_columns = set(self.rules.missing_value_strategies)
 
         if set(learned_parameters) != configured_columns:
             raise ValueError(
-                "Learned cleaning columns do not match "
-                "the configured cleaning rules."
+                "Learned cleaning columns do not match the configured cleaning rules."
             )
 
         validated_parameters = {}
 
         for column, parameters in learned_parameters.items():
-
             if column not in columns:
                 raise ValueError(
-                    f"Cleaning state references unknown "
-                    f"training column '{column}'."
+                    f"Cleaning state references unknown training column '{column}'."
                 )
 
             if not isinstance(parameters, dict):
-                raise TypeError(
-                    f"Invalid cleaning parameters for '{column}'."
-                )
+                raise TypeError(f"Invalid cleaning parameters for '{column}'.")
 
             if set(parameters) != {"strategy", "value"}:
-                raise ValueError(
-                    f"Invalid parameter structure for '{column}'."
-                )
+                raise ValueError(f"Invalid parameter structure for '{column}'.")
 
             strategy = parameters["strategy"]
             value = parameters["value"]
 
-            configured_strategy = (
-                self.rules.missing_value_strategies[column]
-            )
+            configured_strategy = self.rules.missing_value_strategies[column]
 
             if strategy not in self.VALID_STRATEGIES:
-                raise ValueError(
-                    f"Unsupported restored strategy '{strategy}'."
-                )
+                raise ValueError(f"Unsupported restored strategy '{strategy}'.")
 
             if strategy != configured_strategy:
                 raise ValueError(
@@ -458,29 +348,20 @@ class DataCleaner:
                 )
 
             if strategy == "drop_rows":
-
                 if value is not None:
                     raise ValueError(
-                        f"drop_rows must have None as its "
-                        f"learned value for '{column}'."
+                        f"drop_rows must have None as its learned value for '{column}'."
                     )
 
             elif value is None:
-                raise ValueError(
-                    f"Missing learned value for '{column}'."
-                )
+                raise ValueError(f"Missing learned value for '{column}'.")
 
-            if strategy in ("mean", "median"):
-
-                if (
-                    isinstance(value, bool)
-                    or not isinstance(value, Real)
-                    or not math.isfinite(float(value))
-                ):
-                    raise ValueError(
-                        f"Invalid numeric learned value "
-                        f"for '{column}'."
-                    )
+            if strategy in ("mean", "median") and (
+                isinstance(value, bool)
+                or not isinstance(value, Real)
+                or not math.isfinite(float(value))
+            ):
+                raise ValueError(f"Invalid numeric learned value for '{column}'.")
 
             validated_parameters[column] = {
                 "strategy": strategy,
@@ -489,9 +370,7 @@ class DataCleaner:
 
         # Commit only after all validations succeed.
         self._columns = list(columns)
-
         self._learned_parameters = validated_parameters
-
         self._is_fitted = True
 
         return self

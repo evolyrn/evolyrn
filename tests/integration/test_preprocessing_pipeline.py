@@ -1,57 +1,57 @@
-
 import pandas as pd
 import pytest
-
-from evolyrn.preparation.preprocessing_pipeline import (
-    UnifiedPreprocessingPipeline,
-)
-
-from evolyrn.preparation.feature_preparer import (
-    FeaturePreparationRules,
-)
 
 from evolyrn.data.preprocessing.data_cleaner import (
     CleaningRules,
 )
-
 from evolyrn.data.preprocessing.data_encoder import (
     EncodingRules,
 )
-
 from evolyrn.data.preprocessing.data_scaler import (
     ScalingRules,
 )
-
+from evolyrn.preparation.feature_preparer import (
+    FeaturePreparationRules,
+)
+from evolyrn.preparation.preprocessing_pipeline import (
+    UnifiedPreprocessingPipeline,
+)
 
 # ============================================================
 # SAMPLE DATASETS
 # ============================================================
 
+
 def training_dataset():
 
-    return pd.DataFrame({
-        "Age": [20, 25, None, 35, 40],
-        "Salary": [20000, None, 40000, 50000, 60000],
-        "City": ["Delhi", "Mumbai", "Delhi", None, "Mumbai"],
-        "Customer_ID": ["C101", "C102", "C103", "C104", "C105"],
-        "Purchased": ["Yes", "No", "Yes", "No", "Yes"],
-    })
+    return pd.DataFrame(
+        {
+            "Age": [20, 25, None, 35, 40],
+            "Salary": [20000, None, 40000, 50000, 60000],
+            "City": ["Delhi", "Mumbai", "Delhi", None, "Mumbai"],
+            "Customer_ID": ["C101", "C102", "C103", "C104", "C105"],
+            "Purchased": ["Yes", "No", "Yes", "No", "Yes"],
+        }
+    )
 
 
 def validation_dataset():
 
-    return pd.DataFrame({
-        "Age": [None, 45],
-        "Salary": [None, 70000],
-        "City": ["Delhi", "Mumbai"],
-        "Customer_ID": ["C201", "C202"],
-        "Purchased": ["No", "Yes"],
-    })
+    return pd.DataFrame(
+        {
+            "Age": [None, 45],
+            "Salary": [None, 70000],
+            "City": ["Delhi", "Mumbai"],
+            "Customer_ID": ["C201", "C202"],
+            "Purchased": ["No", "Yes"],
+        }
+    )
 
 
 # ============================================================
 # PIPELINE CONFIGURATION
 # ============================================================
+
 
 def create_pipeline():
 
@@ -94,6 +94,7 @@ def create_pipeline():
 # TEST 1: COMPLETE TRAINING WORKFLOW
 # ============================================================
 
+
 def test_complete_training_workflow():
 
     train = training_dataset()
@@ -116,14 +117,13 @@ def test_complete_training_workflow():
 
     assert "Customer_ID" not in result.X.columns
 
-    assert result.y.tolist() == [
-        "Yes", "No", "Yes", "No", "Yes"
-    ]
+    assert result.y.tolist() == ["Yes", "No", "Yes", "No", "Yes"]
 
 
 # ============================================================
 # TEST 2: VALIDATION USES TRAINING PARAMETERS
 # ============================================================
+
 
 def test_validation_reuses_training_parameters():
 
@@ -142,16 +142,12 @@ def test_validation_reuses_training_parameters():
     # Age median learned from training:
     # [20, 25, 30, 35, 40] -> 30
 
-    assert state["cleaning_state"][
-        "learned_parameters"
-    ]["Age"]["value"] == 30.0
+    assert state["cleaning_state"]["learned_parameters"]["Age"]["value"] == 30.0
 
     # Salary mean learned from training:
     # (20000 + 40000 + 50000 + 60000) / 4
 
-    assert state["cleaning_state"][
-        "learned_parameters"
-    ]["Salary"]["value"] == 42500.0
+    assert state["cleaning_state"]["learned_parameters"]["Salary"]["value"] == 42500.0
 
     assert len(result.X) == 2
 
@@ -161,6 +157,7 @@ def test_validation_reuses_training_parameters():
 # ============================================================
 # TEST 3: TARGET IS NOT ENCODED OR SCALED
 # ============================================================
+
 
 def test_target_remains_unchanged():
 
@@ -178,6 +175,7 @@ def test_target_remains_unchanged():
 # ============================================================
 # TEST 4: ORIGINAL DATASET IS NOT MODIFIED
 # ============================================================
+
 
 def test_original_training_dataset_unchanged():
 
@@ -199,6 +197,7 @@ def test_original_training_dataset_unchanged():
 # TEST 5: VALIDATION DOES NOT CHANGE LEARNED STATE
 # ============================================================
 
+
 def test_validation_does_not_modify_pipeline_state():
 
     pipeline = create_pipeline()
@@ -218,6 +217,7 @@ def test_validation_does_not_modify_pipeline_state():
 # TEST 6: FEATURE AND TARGET ROW ALIGNMENT
 # ============================================================
 
+
 def test_feature_target_alignment():
 
     pipeline = create_pipeline()
@@ -232,6 +232,7 @@ def test_feature_target_alignment():
 # ============================================================
 # TEST 7: PIPELINE STATE CONTAINS ALL COMPONENTS
 # ============================================================
+
 
 def test_pipeline_state_contains_all_components():
 
@@ -256,6 +257,7 @@ def test_pipeline_state_contains_all_components():
 # TEST 8: TRANSFORM BEFORE FIT IS REJECTED
 # ============================================================
 
+
 def test_transform_before_fit_rejected():
 
     pipeline = create_pipeline()
@@ -270,6 +272,7 @@ def test_transform_before_fit_rejected():
 # ============================================================
 # TEST 9: INVALID INPUT REJECTED
 # ============================================================
+
 
 def test_non_dataframe_input_rejected():
 
@@ -286,15 +289,14 @@ def test_non_dataframe_input_rejected():
 # TEST 10: TRAINING AND VALIDATION SCHEMA MISMATCH
 # ============================================================
 
+
 def test_validation_schema_mismatch_rejected():
 
     pipeline = create_pipeline()
 
     pipeline.fit(training_dataset())
 
-    invalid_validation = validation_dataset().drop(
-        columns=["Age"]
-    )
+    invalid_validation = validation_dataset().drop(columns=["Age"])
 
     with pytest.raises(
         ValueError,
@@ -306,6 +308,7 @@ def test_validation_schema_mismatch_rejected():
 # ============================================================
 # TEST 11: EMPTY DATASET REJECTED
 # ============================================================
+
 
 def test_empty_dataframe_rejected():
 
@@ -322,14 +325,17 @@ def test_empty_dataframe_rejected():
 # TEST 12: DUPLICATE ROW REMOVAL PRESERVES ALIGNMENT
 # ============================================================
 
+
 def test_duplicate_removal_preserves_alignment():
 
-    train = pd.DataFrame({
-        "Age": [20, 20, 30],
-        "Salary": [20000, 20000, 30000],
-        "City": ["Delhi", "Delhi", "Mumbai"],
-        "Purchased": ["Yes", "Yes", "No"],
-    })
+    train = pd.DataFrame(
+        {
+            "Age": [20, 20, 30],
+            "Salary": [20000, 20000, 30000],
+            "City": ["Delhi", "Delhi", "Mumbai"],
+            "Purchased": ["Yes", "Yes", "No"],
+        }
+    )
 
     pipeline = UnifiedPreprocessingPipeline(
         feature_rules=FeaturePreparationRules(
@@ -357,9 +363,11 @@ def test_duplicate_removal_preserves_alignment():
 
     assert result.y.tolist() == ["Yes", "No"]
 
+
 # ============================================================
 # TEST 13: COMPLETE PIPELINE STATE RESTORATION
 # ============================================================
+
 
 def test_pipeline_state_restoration():
 
@@ -381,13 +389,9 @@ def test_pipeline_state_restoration():
     restored_pipeline.set_state(saved_state)
 
     # STEP 5: Transform validation data using both pipelines.
-    original_result = original_pipeline.transform(
-        validation
-    )
+    original_result = original_pipeline.transform(validation)
 
-    restored_result = restored_pipeline.transform(
-        validation
-    )
+    restored_result = restored_pipeline.transform(validation)
 
     # STEP 6: Compare transformed features.
     pd.testing.assert_frame_equal(

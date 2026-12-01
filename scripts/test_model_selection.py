@@ -1,22 +1,18 @@
-
 import pandas as pd
-
 from sklearn.datasets import make_classification, make_regression
-
-from evolyrn.training.model_trainer import (
-    ModelTrainingRules,
-    train_model,
-)
 
 from evolyrn.evaluation.model_evaluator import (
     ModelEvaluationRules,
     evaluate_model,
 )
-
 from evolyrn.selection.model_selector import (
     ModelSelectionCandidate,
     ModelSelectionRules,
     select_best_model,
+)
+from evolyrn.training.model_trainer import (
+    ModelTrainingRules,
+    train_model,
 )
 
 
@@ -47,7 +43,6 @@ def run_classification_test():
     ]
 
     for model_type in models:
-
         training_result = train_model(
             X,
             y,
@@ -120,7 +115,6 @@ def run_regression_test():
     ]
 
     for model_type in models:
-
         training_result = train_model(
             X,
             y,
@@ -167,10 +161,8 @@ def run_regression_test():
 
 
 if __name__ == "__main__":
-
     run_classification_test()
 
     run_regression_test()
 
     print("\n========== ALL TESTS COMPLETED ==========")
-

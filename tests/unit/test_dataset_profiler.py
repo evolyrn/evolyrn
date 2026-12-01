@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -7,10 +6,12 @@ from evolyrn.data.profiling.dataset_profiler import profile_dataset
 
 def test_dataset_overview():
 
-    df = pd.DataFrame({
-        "name": ["John", "Jane"],
-        "age": [25, 30],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane"],
+            "age": [25, 30],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -20,9 +21,11 @@ def test_dataset_overview():
 
 def test_numerical_statistics():
 
-    df = pd.DataFrame({
-        "age": [20, 30, 40],
-    })
+    df = pd.DataFrame(
+        {
+            "age": [20, 30, 40],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -36,9 +39,11 @@ def test_numerical_statistics():
 
 def test_missing_values_are_profiled():
 
-    df = pd.DataFrame({
-        "age": [20, None, 40, None],
-    })
+    df = pd.DataFrame(
+        {
+            "age": [20, None, 40, None],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -50,9 +55,11 @@ def test_missing_values_are_profiled():
 
 def test_unique_values_are_counted():
 
-    df = pd.DataFrame({
-        "city": ["Delhi", "Mumbai", "Delhi"],
-    })
+    df = pd.DataFrame(
+        {
+            "city": ["Delhi", "Mumbai", "Delhi"],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -61,9 +68,11 @@ def test_unique_values_are_counted():
 
 def test_categorical_top_values():
 
-    df = pd.DataFrame({
-        "city": ["Delhi", "Delhi", "Mumbai"],
-    })
+    df = pd.DataFrame(
+        {
+            "city": ["Delhi", "Delhi", "Mumbai"],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -74,10 +83,12 @@ def test_categorical_top_values():
 
 def test_duplicate_rows_are_detected():
 
-    df = pd.DataFrame({
-        "name": ["John", "John", "Jane"],
-        "age": [25, 25, 30],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "John", "Jane"],
+            "age": [25, 25, 30],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -86,9 +97,11 @@ def test_duplicate_rows_are_detected():
 
 def test_memory_usage_is_reported():
 
-    df = pd.DataFrame({
-        "age": [20, 30, 40],
-    })
+    df = pd.DataFrame(
+        {
+            "age": [20, 30, 40],
+        }
+    )
 
     profile = profile_dataset(df)
 
@@ -113,10 +126,12 @@ def test_non_dataframe_input_is_rejected():
 
 def test_original_dataframe_is_not_modified():
 
-    df = pd.DataFrame({
-        "name": ["John", "Jane"],
-        "age": [25, 30],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane"],
+            "age": [25, 30],
+        }
+    )
 
     original = df.copy(deep=True)
 

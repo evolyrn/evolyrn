@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -10,13 +9,9 @@ from evolyrn.data.preprocessing.data_encoder import (
 
 def test_fit_learns_category_mappings():
 
-    train = pd.DataFrame({
-        "City": ["Delhi", "Mumbai", "Delhi", "Bangalore"]
-    })
+    train = pd.DataFrame({"City": ["Delhi", "Mumbai", "Delhi", "Bangalore"]})
 
-    rules = EncodingRules(
-        strategies={"City": "label"}
-    )
+    rules = EncodingRules(strategies={"City": "label"})
 
     encoder = DataEncoder(rules)
 
@@ -35,19 +30,11 @@ def test_fit_learns_category_mappings():
 
 def test_transform_reuses_training_mappings():
 
-    train = pd.DataFrame({
-        "City": ["Delhi", "Mumbai", "Bangalore"]
-    })
+    train = pd.DataFrame({"City": ["Delhi", "Mumbai", "Bangalore"]})
 
-    validation = pd.DataFrame({
-        "City": ["Mumbai", "Delhi"]
-    })
+    validation = pd.DataFrame({"City": ["Mumbai", "Delhi"]})
 
-    encoder = DataEncoder(
-        EncodingRules(
-            strategies={"City": "label"}
-        )
-    )
+    encoder = DataEncoder(EncodingRules(strategies={"City": "label"}))
 
     encoder.fit(train)
 
@@ -58,38 +45,23 @@ def test_transform_reuses_training_mappings():
 
 def test_unseen_category_rejected_by_default():
 
-    train = pd.DataFrame({
-        "City": ["Delhi", "Mumbai"]
-    })
+    train = pd.DataFrame({"City": ["Delhi", "Mumbai"]})
 
-    validation = pd.DataFrame({
-        "City": ["Chennai"]
-    })
+    validation = pd.DataFrame({"City": ["Chennai"]})
 
-    encoder = DataEncoder(
-        EncodingRules(
-            strategies={"City": "label"}
-        )
-    )
+    encoder = DataEncoder(EncodingRules(strategies={"City": "label"}))
 
     encoder.fit(train)
 
-    with pytest.raises(
-        ValueError,
-        match="Unknown categories"
-    ):
+    with pytest.raises(ValueError, match="Unknown categories"):
         encoder.transform(validation)
 
 
 def test_unseen_category_ignored_when_configured():
 
-    train = pd.DataFrame({
-        "City": ["Delhi", "Mumbai"]
-    })
+    train = pd.DataFrame({"City": ["Delhi", "Mumbai"]})
 
-    validation = pd.DataFrame({
-        "City": ["Delhi", "Chennai"]
-    })
+    validation = pd.DataFrame({"City": ["Delhi", "Chennai"]})
 
     encoder = DataEncoder(
         EncodingRules(
@@ -107,19 +79,11 @@ def test_unseen_category_ignored_when_configured():
 
 def test_one_hot_transform_reuses_training_columns():
 
-    train = pd.DataFrame({
-        "City": ["Delhi", "Mumbai", "Delhi"]
-    })
+    train = pd.DataFrame({"City": ["Delhi", "Mumbai", "Delhi"]})
 
-    validation = pd.DataFrame({
-        "City": ["Mumbai", "Delhi"]
-    })
+    validation = pd.DataFrame({"City": ["Mumbai", "Delhi"]})
 
-    encoder = DataEncoder(
-        EncodingRules(
-            strategies={"City": "one_hot"}
-        )
-    )
+    encoder = DataEncoder(EncodingRules(strategies={"City": "one_hot"}))
 
     encoder.fit(train)
 
@@ -137,15 +101,9 @@ def test_one_hot_transform_reuses_training_columns():
 
 def test_fit_transform_learns_and_transforms():
 
-    train = pd.DataFrame({
-        "Color": ["Red", "Blue", "Green"]
-    })
+    train = pd.DataFrame({"Color": ["Red", "Blue", "Green"]})
 
-    encoder = DataEncoder(
-        EncodingRules(
-            strategies={"Color": "label"}
-        )
-    )
+    encoder = DataEncoder(EncodingRules(strategies={"Color": "label"}))
 
     result = encoder.fit_transform(train)
 
@@ -156,51 +114,28 @@ def test_fit_transform_learns_and_transforms():
 
 def test_transform_before_fit_rejected():
 
-    encoder = DataEncoder(
-        EncodingRules(
-            strategies={"City": "label"}
-        )
-    )
+    encoder = DataEncoder(EncodingRules(strategies={"City": "label"}))
 
-    df = pd.DataFrame({
-        "City": ["Delhi"]
-    })
+    df = pd.DataFrame({"City": ["Delhi"]})
 
-    with pytest.raises(
-        RuntimeError,
-        match="must be fitted"
-    ):
+    with pytest.raises(RuntimeError, match="must be fitted"):
         encoder.transform(df)
 
 
 def test_original_training_and_validation_unchanged():
 
-    train = pd.DataFrame({
-        "City": ["Delhi", "Mumbai"]
-    })
+    train = pd.DataFrame({"City": ["Delhi", "Mumbai"]})
 
-    validation = pd.DataFrame({
-        "City": ["Mumbai", "Delhi"]
-    })
+    validation = pd.DataFrame({"City": ["Mumbai", "Delhi"]})
 
     original_train = train.copy(deep=True)
     original_validation = validation.copy(deep=True)
 
-    encoder = DataEncoder(
-        EncodingRules(
-            strategies={"City": "label"}
-        )
-    )
+    encoder = DataEncoder(EncodingRules(strategies={"City": "label"}))
 
     encoder.fit_transform(train)
     encoder.transform(validation)
 
-    pd.testing.assert_frame_equal(
-        train,
-        original_train
-    )
+    pd.testing.assert_frame_equal(train, original_train)
 
-    pd.testing.assert_frame_equal(
-        validation,
-        original_validation
-    )
+    pd.testing.assert_frame_equal(validation, original_validation)

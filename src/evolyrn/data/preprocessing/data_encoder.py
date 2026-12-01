@@ -1,6 +1,6 @@
-
 from copy import deepcopy
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 import pandas as pd
 
@@ -9,16 +9,9 @@ import pandas as pd
 class EncodingRules:
     """Configurable rules for dataset encoding."""
 
-    strategies: dict[str, str] = field(
-        default_factory=dict
-    )
-
-    ordinal_categories: dict[str, list] = field(
-        default_factory=dict
-    )
-
+    strategies: dict[str, str] = field(default_factory=dict)
+    ordinal_categories: dict[str, list] = field(default_factory=dict)
     drop_original: bool = True
-
     handle_unknown: str = "error"
 
 
@@ -26,18 +19,9 @@ class EncodingRules:
 class EncodingReport:
     """Contains the complete dataset encoding results."""
 
-    original_columns: list[str] = field(
-        default_factory=list
-    )
-
-    encoded_columns: dict[str, list[str]] = field(
-        default_factory=dict
-    )
-
-    strategies_applied: dict[str, str] = field(
-        default_factory=dict
-    )
-
+    original_columns: list[str] = field(default_factory=list)
+    encoded_columns: dict[str, list[str]] = field(default_factory=dict)
+    strategies_applied: dict[str, str] = field(default_factory=dict)
     rows_processed: int = 0
 
 
@@ -47,10 +31,7 @@ class EncodingResult:
 
     dataframe: pd.DataFrame
     report: EncodingReport
-
-    category_mappings: dict[str, dict] = field(
-        default_factory=dict
-    )
+    category_mappings: dict[str, dict] = field(default_factory=dict)
 
 
 class DataEncoder:
@@ -72,13 +53,13 @@ class DataEncoder:
     The original DataFrame is never modified.
     """
 
-    VALID_STRATEGIES = {
+    VALID_STRATEGIES: ClassVar[set[str]] = {
         "one_hot",
         "label",
         "ordinal",
     }
 
-    VALID_UNKNOWN_POLICIES = {
+    VALID_UNKNOWN_POLICIES: ClassVar[set[str]] = {
         "error",
         "ignore",
     }
@@ -91,9 +72,7 @@ class DataEncoder:
             rules = EncodingRules()
 
         if not isinstance(rules, EncodingRules):
-            raise TypeError(
-                "Expected EncodingRules configuration."
-            )
+            raise TypeError("Expected EncodingRules configuration.")
 
         self.rules = deepcopy(rules)
 
@@ -107,32 +86,21 @@ class DataEncoder:
     def _validate_dataframe(self, dataframe):
 
         if not isinstance(dataframe, pd.DataFrame):
-            raise TypeError(
-                "Expected a Pandas DataFrame."
-            )
+            raise TypeError("Expected a Pandas DataFrame.")
 
         if not dataframe.columns.is_unique:
-            raise ValueError(
-                "DataFrame must have unique column names."
-            )
+            raise ValueError("DataFrame must have unique column names.")
 
     def _validate_configuration(self, dataframe):
 
         self._validate_dataframe(dataframe)
 
         for column, strategy in self.rules.strategies.items():
-
             if column not in dataframe.columns:
-                raise ValueError(
-                    f"Encoding rule references unknown "
-                    f"column '{column}'."
-                )
+                raise ValueError(f"Encoding rule references unknown column '{column}'.")
 
             if strategy not in self.VALID_STRATEGIES:
-                raise ValueError(
-                    f"Unsupported encoding strategy "
-                    f"'{strategy}'."
-                )
+                raise ValueError(f"Unsupported encoding strategy '{strategy}'.")
 
             if dataframe[column].isna().any():
                 raise ValueError(
@@ -140,18 +108,10 @@ class DataEncoder:
                     "values. Clean missing values before encoding."
                 )
 
-        if (
-            self.rules.handle_unknown
-            not in self.VALID_UNKNOWN_POLICIES
-        ):
-            raise ValueError(
-                "handle_unknown must be 'error' or 'ignore'."
-            )
+        if self.rules.handle_unknown not in self.VALID_UNKNOWN_POLICIES:
+            raise ValueError("handle_unknown must be 'error' or 'ignore'.")
 
-        for column, categories in (
-            self.rules.ordinal_categories.items()
-        ):
-
+        for column, categories in self.rules.ordinal_categories.items():
             if column not in self.rules.strategies:
                 raise ValueError(
                     f"Ordinal categories provided for '{column}' "
@@ -165,16 +125,10 @@ class DataEncoder:
                 )
 
             if not categories:
-                raise ValueError(
-                    f"Ordinal categories cannot be empty "
-                    f"for '{column}'."
-                )
+                raise ValueError(f"Ordinal categories cannot be empty for '{column}'.")
 
             if len(categories) != len(set(categories)):
-                raise ValueError(
-                    f"Duplicate ordinal categories found "
-                    f"for '{column}'."
-                )
+                raise ValueError(f"Duplicate ordinal categories found for '{column}'.")
 
     # --------------------------------------------------
     # FIT: LEARN ENCODING PARAMETERS
@@ -192,52 +146,32 @@ class DataEncoder:
         learned_mappings = {}
 
         for column, strategy in self.rules.strategies.items():
-
             values = list(pd.unique(dataframe[column]))
 
             # One-Hot Encoding
             if strategy == "one_hot":
-
-                mapping = {
-                    category: f"{column}_{category}"
-                    for category in values
-                }
+                mapping = {category: f"{column}_{category}" for category in values}
 
             # Label Encoding
             elif strategy == "label":
-
-                mapping = {
-                    category: index
-                    for index, category in enumerate(values)
-                }
+                mapping = {category: index for index, category in enumerate(values)}
 
             # Ordinal Encoding
             elif strategy == "ordinal":
-
-                categories = (
-                    self.rules.ordinal_categories.get(column)
-                )
+                categories = self.rules.ordinal_categories.get(column)
 
                 if categories is None:
                     raise ValueError(
-                        "Ordinal category order not provided "
-                        f"for '{column}'."
+                        f"Ordinal category order not provided for '{column}'."
                     )
 
-                mapping = {
-                    category: index
-                    for index, category in enumerate(categories)
-                }
+                mapping = {category: index for index, category in enumerate(categories)}
 
-                unknown_values = [
-                    value for value in values
-                    if value not in mapping
-                ]
+                unknown_values = [value for value in values if value not in mapping]
 
                 if unknown_values:
                     raise ValueError(
-                        f"Unknown ordinal categories in "
-                        f"'{column}': {unknown_values}"
+                        f"Unknown ordinal categories in '{column}': {unknown_values}"
                     )
 
             learned_mappings[column] = mapping
@@ -260,14 +194,11 @@ class DataEncoder:
         """
 
         if not self._fitted:
-            raise RuntimeError(
-                "DataEncoder must be fitted before transform()."
-            )
+            raise RuntimeError("DataEncoder must be fitted before transform().")
 
         self._validate_dataframe(dataframe)
 
         for column in self.rules.strategies:
-
             if column not in dataframe.columns:
                 raise ValueError(
                     f"Required encoding column '{column}' "
@@ -288,74 +219,38 @@ class DataEncoder:
         strategies_applied = {}
 
         for column, strategy in self.rules.strategies.items():
-
             mapping = self._category_mappings[column]
 
             values = list(pd.unique(encoded[column]))
 
-            unknown_values = [
-                value for value in values
-                if value not in mapping
-            ]
+            unknown_values = [value for value in values if value not in mapping]
 
-            if (
-                unknown_values
-                and self.rules.handle_unknown == "error"
-            ):
-                raise ValueError(
-                    f"Unknown categories in '{column}': "
-                    f"{unknown_values}"
-                )
+            if unknown_values and self.rules.handle_unknown == "error":
+                raise ValueError(f"Unknown categories in '{column}': {unknown_values}")
 
             # One-Hot Encoding
             if strategy == "one_hot":
-
                 new_columns = []
 
                 for category, new_column in mapping.items():
-
-                    if (
-                        new_column in encoded.columns
-                        or new_column in new_columns
-                    ):
+                    if new_column in encoded.columns or new_column in new_columns:
                         raise ValueError(
-                            f"Generated column name "
-                            f"'{new_column}' already exists."
+                            f"Generated column name '{new_column}' already exists."
                         )
 
-                    encoded[new_column] = (
-                        encoded[column] == category
-                    ).astype("int8")
+                    encoded[new_column] = (encoded[column] == category).astype("int8")
 
                     new_columns.append(new_column)
 
                 if self.rules.drop_original:
-                    encoded = encoded.drop(
-                        columns=[column]
-                    )
+                    encoded = encoded.drop(columns=[column])
 
                 encoded_columns[column] = new_columns
 
-            # Label Encoding
-            elif strategy == "label":
-
+            # Label and Ordinal Encoding
+            elif strategy in ("label", "ordinal"):
                 encoded[column] = (
-                    encoded[column]
-                    .map(mapping)
-                    .fillna(-1)
-                    .astype("int64")
-                )
-
-                encoded_columns[column] = [column]
-
-            # Ordinal Encoding
-            elif strategy == "ordinal":
-
-                encoded[column] = (
-                    encoded[column]
-                    .map(mapping)
-                    .fillna(-1)
-                    .astype("int64")
+                    encoded[column].map(mapping).fillna(-1).astype("int64")
                 )
 
                 encoded_columns[column] = [column]
@@ -372,9 +267,7 @@ class DataEncoder:
         return EncodingResult(
             dataframe=encoded,
             report=report,
-            category_mappings=deepcopy(
-                self._category_mappings
-            ),
+            category_mappings=deepcopy(self._category_mappings),
         )
 
     # --------------------------------------------------
@@ -401,12 +294,8 @@ class DataEncoder:
 
         return {
             "fitted": self._fitted,
-            "strategies": deepcopy(
-                self.rules.strategies
-            ),
-            "category_mappings": deepcopy(
-                self._category_mappings
-            ),
+            "strategies": deepcopy(self.rules.strategies),
+            "category_mappings": deepcopy(self._category_mappings),
             "handle_unknown": self.rules.handle_unknown,
         }
 
@@ -423,9 +312,7 @@ class DataEncoder:
         """
 
         if not isinstance(state, dict):
-            raise TypeError(
-                "Encoding state must be a dictionary."
-            )
+            raise TypeError("Encoding state must be a dictionary.")
 
         required_keys = {
             "fitted",
@@ -435,33 +322,24 @@ class DataEncoder:
         }
 
         if set(state.keys()) != required_keys:
-            raise ValueError(
-                "Invalid encoding state structure."
-            )
+            raise ValueError("Invalid encoding state structure.")
 
         if state["fitted"] is not True:
-            raise ValueError(
-                "Cannot restore an encoder state that is not fitted."
-            )
+            raise ValueError("Cannot restore an encoder state that is not fitted.")
 
         strategies = state["strategies"]
         mappings = state["category_mappings"]
         handle_unknown = state["handle_unknown"]
 
         if not isinstance(strategies, dict):
-            raise TypeError(
-                "State strategies must be a dictionary."
-            )
+            raise TypeError("State strategies must be a dictionary.")
 
         if not isinstance(mappings, dict):
-            raise TypeError(
-                "Category mappings must be a dictionary."
-            )
+            raise TypeError("Category mappings must be a dictionary.")
 
         if strategies != self.rules.strategies:
             raise ValueError(
-                "Restored strategies do not match "
-                "the current encoder configuration."
+                "Restored strategies do not match the current encoder configuration."
             )
 
         if handle_unknown != self.rules.handle_unknown:
@@ -471,60 +349,40 @@ class DataEncoder:
             )
 
         if handle_unknown not in self.VALID_UNKNOWN_POLICIES:
-            raise ValueError(
-                "Invalid handle_unknown policy in restored state."
-            )
+            raise ValueError("Invalid handle_unknown policy in restored state.")
 
         if set(mappings.keys()) != set(strategies.keys()):
-            raise ValueError(
-                "Category mappings do not match configured columns."
-            )
+            raise ValueError("Category mappings do not match configured columns.")
 
         validated_mappings = {}
 
         for column, strategy in strategies.items():
-
             if strategy not in self.VALID_STRATEGIES:
-                raise ValueError(
-                    f"Unsupported encoding strategy '{strategy}'."
-                )
+                raise ValueError(f"Unsupported encoding strategy '{strategy}'.")
 
             mapping = mappings[column]
 
             if not isinstance(mapping, dict):
                 raise TypeError(
-                    f"Category mapping for '{column}' "
-                    "must be a dictionary."
+                    f"Category mapping for '{column}' must be a dictionary."
                 )
 
             if not mapping:
-                raise ValueError(
-                    f"Category mapping for '{column}' cannot be empty."
-                )
+                raise ValueError(f"Category mapping for '{column}' cannot be empty.")
 
             values = list(mapping.values())
 
             # One-Hot Encoding
             if strategy == "one_hot":
-
-                if not all(
-                    isinstance(value, str) and value
-                    for value in values
-                ):
-                    raise ValueError(
-                        f"Invalid one-hot mapping for '{column}'."
-                    )
+                if not all(isinstance(value, str) and value for value in values):
+                    raise ValueError(f"Invalid one-hot mapping for '{column}'.")
 
                 if len(values) != len(set(values)):
                     raise ValueError(
-                        f"Duplicate generated column names "
-                        f"in mapping for '{column}'."
+                        f"Duplicate generated column names in mapping for '{column}'."
                     )
 
-                expected_names = {
-                    f"{column}_{category}"
-                    for category in mapping
-                }
+                expected_names = {f"{column}_{category}" for category in mapping}
 
                 if set(values) != expected_names:
                     raise ValueError(
@@ -534,16 +392,13 @@ class DataEncoder:
 
             # Label and Ordinal Encoding
             elif strategy in {"label", "ordinal"}:
-
                 if not all(
                     isinstance(value, int)
                     and not isinstance(value, bool)
                     and value >= 0
                     for value in values
                 ):
-                    raise ValueError(
-                        f"Invalid numeric mapping for '{column}'."
-                    )
+                    raise ValueError(f"Invalid numeric mapping for '{column}'.")
 
                 if sorted(values) != list(range(len(values))):
                     raise ValueError(
@@ -553,22 +408,16 @@ class DataEncoder:
 
             # Ordinal mapping must match configured category order.
             if strategy == "ordinal":
-
-                configured_categories = (
-                    self.rules.ordinal_categories.get(column)
-                )
+                configured_categories = self.rules.ordinal_categories.get(column)
 
                 if configured_categories is None:
                     raise ValueError(
-                        f"Ordinal category order not provided "
-                        f"for '{column}'."
+                        f"Ordinal category order not provided for '{column}'."
                     )
 
                 expected_mapping = {
                     category: index
-                    for index, category in enumerate(
-                        configured_categories
-                    )
+                    for index, category in enumerate(configured_categories)
                 }
 
                 if mapping != expected_mapping:
@@ -590,6 +439,7 @@ class DataEncoder:
 # BACKWARD-COMPATIBLE FUNCTION
 # ------------------------------------------------------
 
+
 def encode_dataset(
     dataframe: pd.DataFrame,
     rules: EncodingRules | None = None,
@@ -601,4 +451,3 @@ def encode_dataset(
     encoder = DataEncoder(rules)
 
     return encoder.fit_transform(dataframe)
-

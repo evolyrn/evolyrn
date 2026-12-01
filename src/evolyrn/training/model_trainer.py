@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -42,13 +41,9 @@ class ModelTrainingReport:
     training_rows: int = 0
     testing_rows: int = 0
 
-    feature_columns: list[str] = field(
-        default_factory=list
-    )
+    feature_columns: list[str] = field(default_factory=list)
 
-    target_classes: list[str] = field(
-        default_factory=list
-    )
+    target_classes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -89,81 +84,55 @@ def train_model(
 
     # Validate feature dataset.
     if not isinstance(X, pd.DataFrame):
-        raise TypeError(
-            "Expected X to be a Pandas DataFrame."
-        )
+        raise TypeError("Expected X to be a Pandas DataFrame.")
 
     if X.empty:
-        raise ValueError(
-            "Feature dataset cannot be empty."
-        )
+        raise ValueError("Feature dataset cannot be empty.")
 
     if not X.columns.is_unique:
-        raise ValueError(
-            "Feature dataset must have unique column names."
-        )
+        raise ValueError("Feature dataset must have unique column names.")
 
     # Validate target dataset.
     if not isinstance(y, pd.Series):
-        raise TypeError(
-            "Expected y to be a Pandas Series."
-        )
+        raise TypeError("Expected y to be a Pandas Series.")
 
     if y.empty:
-        raise ValueError(
-            "Target dataset cannot be empty."
-        )
+        raise ValueError("Target dataset cannot be empty.")
 
     if len(X) != len(y):
         raise ValueError(
-            "Feature and target datasets must have "
-            "the same number of rows."
+            "Feature and target datasets must have the same number of rows."
         )
 
     if X.index.has_duplicates or y.index.has_duplicates:
-        raise ValueError(
-            "Feature and target indexes must be unique."
-        )
+        raise ValueError("Feature and target indexes must be unique.")
 
     if not X.index.equals(y.index):
-        raise ValueError(
-            "Feature and target indexes must match."
-        )
+        raise ValueError("Feature and target indexes must match.")
 
     if X.isnull().any().any():
         raise ValueError(
-            "Feature dataset contains missing values. "
-            "Clean the data before training."
+            "Feature dataset contains missing values. Clean the data before training."
         )
 
     if y.isnull().any():
-        raise ValueError(
-            "Target dataset contains missing values."
-        )
+        raise ValueError("Target dataset contains missing values.")
 
     # Validate numeric features.
-    if not all(
-        pd.api.types.is_numeric_dtype(dtype)
-        for dtype in X.dtypes
-    ):
+    if not all(pd.api.types.is_numeric_dtype(dtype) for dtype in X.dtypes):
         raise ValueError(
-            "All features must be numeric. "
-            "Encode categorical features before training."
+            "All features must be numeric. Encode categorical features before training."
         )
 
     # Validate training configuration.
     if not isinstance(rules, ModelTrainingRules):
-        raise TypeError(
-            "Expected ModelTrainingRules configuration."
-        )
+        raise TypeError("Expected ModelTrainingRules configuration.")
 
     if rules.task_type not in (
         "classification",
         "regression",
     ):
-        raise ValueError(
-            "task_type must be 'classification' or 'regression'."
-        )
+        raise ValueError("task_type must be 'classification' or 'regression'.")
 
     supported_models = {
         "classification": [
@@ -178,41 +147,28 @@ def train_model(
 
     if rules.model_type not in supported_models[rules.task_type]:
         raise ValueError(
-            f"Model '{rules.model_type}' is not supported "
-            f"for {rules.task_type}."
+            f"Model '{rules.model_type}' is not supported for {rules.task_type}."
         )
 
     if not 0 < rules.test_size < 1:
-        raise ValueError(
-            "test_size must be between 0 and 1."
-        )
+        raise ValueError("test_size must be between 0 and 1.")
 
     if not isinstance(rules.random_state, int):
-        raise TypeError(
-            "random_state must be an integer."
-        )
+        raise TypeError("random_state must be an integer.")
 
     if rules.n_estimators < 1:
-        raise ValueError(
-            "n_estimators must be at least 1."
-        )
+        raise ValueError("n_estimators must be at least 1.")
 
     if rules.max_iter < 1:
-        raise ValueError(
-            "max_iter must be at least 1."
-        )
+        raise ValueError("max_iter must be at least 1.")
 
     if len(X) < 2:
-        raise ValueError(
-            "At least two rows are required for training."
-        )
+        raise ValueError("At least two rows are required for training.")
 
     # Validate target configuration.
     if rules.task_type == "classification":
         if y.nunique() < 2:
-            raise ValueError(
-                "Classification requires at least two target classes."
-            )
+            raise ValueError("Classification requires at least two target classes.")
 
         class_counts = y.value_counts()
 
@@ -231,8 +187,7 @@ def train_model(
 
         if test_rows < y.nunique() or train_rows < y.nunique():
             raise ValueError(
-                "Not enough rows for stratified training "
-                "and testing splits."
+                "Not enough rows for stratified training and testing splits."
             )
 
     # Split dataset.
@@ -246,7 +201,6 @@ def train_model(
 
     # Select machine learning model.
     if rules.task_type == "classification":
-
         if rules.model_type == "logistic_regression":
             model = LogisticRegression(
                 max_iter=rules.max_iter,
@@ -260,7 +214,6 @@ def train_model(
             )
 
     else:
-
         if rules.model_type == "linear_regression":
             model = LinearRegression()
 
@@ -296,4 +249,3 @@ def train_model(
         y_test=y_test,
         report=report,
     )
-

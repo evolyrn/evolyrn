@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -8,16 +7,13 @@ from evolyrn.data.preprocessing.data_cleaner import (
     clean_dataset,
 )
 
-
 # ============================================================
 # EXISTING DATA CLEANING TESTS
 # ============================================================
 
 
 def test_mean_imputation():
-    df = pd.DataFrame({
-        "age": [20, 30, None, 40]
-    })
+    df = pd.DataFrame({"age": [20, 30, None, 40]})
 
     rules = CleaningRules(
         missing_value_strategies={"age": "mean"},
@@ -31,9 +27,7 @@ def test_mean_imputation():
 
 
 def test_median_imputation():
-    df = pd.DataFrame({
-        "salary": [100, 200, None, 400]
-    })
+    df = pd.DataFrame({"salary": [100, 200, None, 400]})
 
     rules = CleaningRules(
         missing_value_strategies={"salary": "median"},
@@ -46,9 +40,7 @@ def test_median_imputation():
 
 
 def test_mode_imputation():
-    df = pd.DataFrame({
-        "city": ["Delhi", "Mumbai", None, "Delhi"]
-    })
+    df = pd.DataFrame({"city": ["Delhi", "Mumbai", None, "Delhi"]})
 
     rules = CleaningRules(
         missing_value_strategies={"city": "mode"},
@@ -61,9 +53,7 @@ def test_mode_imputation():
 
 
 def test_constant_imputation():
-    df = pd.DataFrame({
-        "city": ["Delhi", None, "Mumbai"]
-    })
+    df = pd.DataFrame({"city": ["Delhi", None, "Mumbai"]})
 
     rules = CleaningRules(
         missing_value_strategies={"city": "constant"},
@@ -76,14 +66,14 @@ def test_constant_imputation():
 
 
 def test_drop_rows_with_missing_values():
-    df = pd.DataFrame({
-        "name": ["John", "Jane", "Alex"],
-        "age": [25, None, 30],
-    })
-
-    rules = CleaningRules(
-        missing_value_strategies={"age": "drop_rows"}
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane", "Alex"],
+            "age": [25, None, 30],
+        }
     )
+
+    rules = CleaningRules(missing_value_strategies={"age": "drop_rows"})
 
     result = clean_dataset(df, rules)
 
@@ -92,14 +82,14 @@ def test_drop_rows_with_missing_values():
 
 
 def test_duplicate_removal():
-    df = pd.DataFrame({
-        "name": ["John", "Jane", "John"],
-        "age": [25, 30, 25],
-    })
-
-    rules = CleaningRules(
-        remove_duplicates=True
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane", "John"],
+            "age": [25, 30, 25],
+        }
     )
+
+    rules = CleaningRules(remove_duplicates=True)
 
     result = clean_dataset(df, rules)
 
@@ -108,16 +98,16 @@ def test_duplicate_removal():
 
 
 def test_original_dataframe_is_not_modified():
-    df = pd.DataFrame({
-        "name": ["John", "Jane"],
-        "age": [25, None],
-    })
+    df = pd.DataFrame(
+        {
+            "name": ["John", "Jane"],
+            "age": [25, None],
+        }
+    )
 
     original = df.copy(deep=True)
 
-    rules = CleaningRules(
-        missing_value_strategies={"age": "mean"}
-    )
+    rules = CleaningRules(missing_value_strategies={"age": "mean"})
 
     clean_dataset(df, rules)
 
@@ -125,35 +115,25 @@ def test_original_dataframe_is_not_modified():
 
 
 def test_invalid_strategy_raises_error():
-    df = pd.DataFrame({
-        "age": [20, None]
-    })
+    df = pd.DataFrame({"age": [20, None]})
 
-    rules = CleaningRules(
-        missing_value_strategies={"age": "invalid"}
-    )
+    rules = CleaningRules(missing_value_strategies={"age": "invalid"})
 
     with pytest.raises(ValueError):
         clean_dataset(df, rules)
 
 
 def test_missing_column_rule_raises_error():
-    df = pd.DataFrame({
-        "age": [20, 30]
-    })
+    df = pd.DataFrame({"age": [20, 30]})
 
-    rules = CleaningRules(
-        missing_value_strategies={"salary": "mean"}
-    )
+    rules = CleaningRules(missing_value_strategies={"salary": "mean"})
 
     with pytest.raises(ValueError):
         clean_dataset(df, rules)
 
 
 def test_cleaning_report():
-    df = pd.DataFrame({
-        "age": [20, None, 30]
-    })
+    df = pd.DataFrame({"age": [20, None, 30]})
 
     rules = CleaningRules(
         missing_value_strategies={"age": "mean"},
@@ -174,26 +154,18 @@ def test_cleaning_report():
 
 
 def test_mean_imputation_all_values_missing():
-    df = pd.DataFrame({
-        "age": [None, None, None]
-    })
+    df = pd.DataFrame({"age": [None, None, None]})
 
-    rules = CleaningRules(
-        missing_value_strategies={"age": "mean"}
-    )
+    rules = CleaningRules(missing_value_strategies={"age": "mean"})
 
     with pytest.raises(ValueError):
         clean_dataset(df, rules)
 
 
 def test_median_imputation_all_values_missing():
-    df = pd.DataFrame({
-        "salary": [None, None, None]
-    })
+    df = pd.DataFrame({"salary": [None, None, None]})
 
-    rules = CleaningRules(
-        missing_value_strategies={"salary": "median"}
-    )
+    rules = CleaningRules(missing_value_strategies={"salary": "median"})
 
     with pytest.raises(ValueError):
         clean_dataset(df, rules)
@@ -222,27 +194,23 @@ def test_duplicate_keep_last():
 
 
 def test_invalid_duplicate_keep():
-    df = pd.DataFrame({
-        "name": ["John", "Jane"]
-    })
+    df = pd.DataFrame({"name": ["John", "Jane"]})
 
-    rules = CleaningRules(
-        duplicate_keep="middle"
-    )
+    rules = CleaningRules(duplicate_keep="middle")
 
     with pytest.raises(ValueError):
         clean_dataset(df, rules)
 
 
 def test_duplicate_removal_disabled():
-    df = pd.DataFrame({
-        "name": ["John", "John"],
-        "age": [25, 25],
-    })
-
-    rules = CleaningRules(
-        remove_duplicates=False
+    df = pd.DataFrame(
+        {
+            "name": ["John", "John"],
+            "age": [25, 25],
+        }
     )
+
+    rules = CleaningRules(remove_duplicates=False)
 
     result = clean_dataset(df, rules)
 
@@ -256,10 +224,12 @@ def test_duplicate_removal_disabled():
 
 
 def test_cleaner_fit_learns_parameters():
-    train = pd.DataFrame({
-        "age": [20, 25, 30, 35, None],
-        "salary": [20000, 30000, 40000, 50000, 60000],
-    })
+    train = pd.DataFrame(
+        {
+            "age": [20, 25, 30, 35, None],
+            "salary": [20000, 30000, 40000, 50000, 60000],
+        }
+    )
 
     rules = CleaningRules(
         missing_value_strategies={
@@ -279,15 +249,19 @@ def test_cleaner_fit_learns_parameters():
 
 
 def test_cleaner_transform_reuses_training_parameters():
-    train = pd.DataFrame({
-        "age": [20, 25, 30, 35, None],
-        "salary": [20000, 30000, 40000, 50000, 60000],
-    })
+    train = pd.DataFrame(
+        {
+            "age": [20, 25, 30, 35, None],
+            "salary": [20000, 30000, 40000, 50000, 60000],
+        }
+    )
 
-    validation = pd.DataFrame({
-        "age": [None, 40],
-        "salary": [None, 70000],
-    })
+    validation = pd.DataFrame(
+        {
+            "age": [None, 40],
+            "salary": [None, 70000],
+        }
+    )
 
     rules = CleaningRules(
         missing_value_strategies={
@@ -307,9 +281,11 @@ def test_cleaner_transform_reuses_training_parameters():
 
 
 def test_cleaner_transform_before_fit_raises_error():
-    df = pd.DataFrame({
-        "age": [20, None, 30],
-    })
+    df = pd.DataFrame(
+        {
+            "age": [20, None, 30],
+        }
+    )
 
     cleaner = DataCleaner(
         CleaningRules(
@@ -324,15 +300,19 @@ def test_cleaner_transform_before_fit_raises_error():
 
 
 def test_cleaner_rejects_different_column_order():
-    train = pd.DataFrame({
-        "age": [20, 30, 40],
-        "salary": [20000, 30000, 40000],
-    })
+    train = pd.DataFrame(
+        {
+            "age": [20, 30, 40],
+            "salary": [20000, 30000, 40000],
+        }
+    )
 
-    validation = pd.DataFrame({
-        "salary": [50000],
-        "age": [35],
-    })
+    validation = pd.DataFrame(
+        {
+            "salary": [50000],
+            "age": [35],
+        }
+    )
 
     cleaner = DataCleaner(
         CleaningRules(
@@ -356,9 +336,11 @@ def test_cleaner_get_state_before_fit_raises_error():
 
 
 def test_cleaner_fit_transform():
-    df = pd.DataFrame({
-        "age": [20, 30, None, 40],
-    })
+    df = pd.DataFrame(
+        {
+            "age": [20, 30, None, 40],
+        }
+    )
 
     cleaner = DataCleaner(
         CleaningRules(
@@ -374,20 +356,21 @@ def test_cleaner_fit_transform():
     assert result.dataframe["age"].isna().sum() == 0
     assert result.dataframe.loc[2, "age"] == 30.0
 
-    assert (
-        cleaner.get_state()["learned_parameters"]["age"]["value"]
-        == 30.0
-    )
+    assert cleaner.get_state()["learned_parameters"]["age"]["value"] == 30.0
 
 
 def test_cleaner_does_not_modify_original_datasets():
-    train = pd.DataFrame({
-        "age": [20, 30, None, 40],
-    })
+    train = pd.DataFrame(
+        {
+            "age": [20, 30, None, 40],
+        }
+    )
 
-    validation = pd.DataFrame({
-        "age": [None, 50],
-    })
+    validation = pd.DataFrame(
+        {
+            "age": [None, 50],
+        }
+    )
 
     original_train = train.copy(deep=True)
     original_validation = validation.copy(deep=True)

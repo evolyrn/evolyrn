@@ -1,10 +1,8 @@
-
 import pytest
 
 from evolyrn.evaluation.model_evaluator import (
     ModelEvaluationReport,
 )
-
 from evolyrn.selection.model_selector import (
     ModelSelectionCandidate,
     ModelSelectionRules,
@@ -48,7 +46,7 @@ def create_regression_candidate(
         evaluation_report=ModelEvaluationReport(
             task_type="regression",
             mae=rmse,
-            mse=rmse ** 2,
+            mse=rmse**2,
             rmse=rmse,
             r2_score=r2_score,
         ),
@@ -170,10 +168,7 @@ def test_model_rankings():
 
     result = select_best_model(candidates, rules)
 
-    ranking = [
-        entry.model_type
-        for entry in result.report.rankings
-    ]
+    ranking = [entry.model_type for entry in result.report.rankings]
 
     assert ranking == [
         "model_b",
@@ -198,9 +193,7 @@ def test_invalid_task_type():
         task_type="clustering",
     )
 
-    candidates = [
-        create_classification_candidate("model_a", 0.90)
-    ]
+    candidates = [create_classification_candidate("model_a", 0.90)]
 
     with pytest.raises(ValueError):
         select_best_model(candidates, rules)
@@ -213,9 +206,7 @@ def test_invalid_metric():
         metric_name="rmse",
     )
 
-    candidates = [
-        create_classification_candidate("model_a", 0.90)
-    ]
+    candidates = [create_classification_candidate("model_a", 0.90)]
 
     with pytest.raises(ValueError):
         select_best_model(candidates, rules)
@@ -306,4 +297,3 @@ def test_invalid_model_candidate():
 
     with pytest.raises(TypeError):
         select_best_model([candidate], rules)
-

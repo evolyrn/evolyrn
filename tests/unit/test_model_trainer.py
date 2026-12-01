@@ -1,4 +1,3 @@
-
 import pandas as pd
 import pytest
 
@@ -9,10 +8,12 @@ from evolyrn.training.model_trainer import (
 
 
 def create_classification_data():
-    X = pd.DataFrame({
-        "age": range(40),
-        "salary": range(30000, 70000, 1000),
-    })
+    X = pd.DataFrame(
+        {
+            "age": range(40),
+            "salary": range(30000, 70000, 1000),
+        }
+    )
 
     y = pd.Series([0, 1] * 20, name="purchased")
 
@@ -20,10 +21,12 @@ def create_classification_data():
 
 
 def create_regression_data():
-    X = pd.DataFrame({
-        "area": range(1, 41),
-        "bedrooms": [2, 3, 4, 5] * 10,
-    })
+    X = pd.DataFrame(
+        {
+            "area": range(1, 41),
+            "bedrooms": [2, 3, 4, 5] * 10,
+        }
+    )
 
     y = pd.Series(
         [100000 + value * 5000 for value in range(40)],
@@ -178,4 +181,3 @@ def test_training_report_contains_feature_columns():
     ]
 
     assert result.report.target_classes == ["0", "1"]
-
