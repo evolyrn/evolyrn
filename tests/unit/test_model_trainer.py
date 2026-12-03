@@ -1,9 +1,11 @@
+
 import pandas as pd
 import pytest
 
 from evolyrn.training.model_trainer import (
     ModelTrainingRules,
     train_model,
+    train_model_on_split,
 )
 
 
@@ -34,6 +36,18 @@ def create_regression_data():
     )
 
     return X, y
+
+
+def create_classification_split():
+    X, y = create_classification_data()
+
+    X_train = X.iloc[:30].copy()
+    X_test = X.iloc[30:].copy()
+
+    y_train = y.iloc[:30].copy()
+    y_test = y.iloc[30:].copy()
+
+    return X_train, X_test, y_train, y_test
 
 
 def test_random_forest_classification_training():
@@ -181,3 +195,126 @@ def test_training_report_contains_feature_columns():
     ]
 
     assert result.report.target_classes == ["0", "1"]
+
+
+# Tests for train_model_on_split()
+
+
+def test_train_model_on_split_uses_supplied_partitions():
+    X_train, X_test, y_train, y_test = create_classification_split()
+
+    rules = ModelTrainingRules(
+        task_type="classification",
+        model_type="random_forest",
+    )
+
+    result = train_model_on_split(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        rules,
+    )
+
+    assert result.model is not None
+
+    assert len(result.X_train) == 30
+    assert len(result.X_test) == 10
+
+    assert result.report.training_rows == 30
+    assert result.report.testing_rows == 10
+    assert result.report.total_rows == 40
+
+
+def test_train_model_on_split_preserves_original_data():
+    X_train, X_test, y_train, y_test = create_classification_split()
+
+    original_X_train = X_train.copy(deep=True)
+    original_X_test = X_test.copy(deep=True)
+
+    original_y_train = y_train.copy(deep=True)
+    original_y_test = y_test.copy(deep=True)
+
+    rules = ModelTrainingRules(
+        task_type="classification",
+        model_type="random_forest",
+    )
+
+    train_model_on_split(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        rules,
+    )
+
+    pd.testing.assert_frame_equal(X_train, original_X_train)
+    pd.testing.assert_frame_equal(X_test, original_X_test)
+
+    pd.testing.assert_series_equal(y_train, original_y_train)
+    pd.testing.assert_series_equal(y_test, original_y_test)
+
+
+def test_train_model_on_split_preserves_supplied_indexes():
+    X_train, X_test, y_train, y_test = create_classification_split()
+
+    rules = ModelTrainingRules(
+        task_type="classification",
+        model_type="random_forest",
+    )
+
+    result = train_model_on_split(
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        rules,
+    )
+
+    assert result.X_train.index.equals(X_train.index)
+    assert result.X_test.index.equals(X_test.index)
+
+    assert result.y_train.index.equals(y_train.index)
+    assert result.y_test.index.equals(y_test.index)
+
+
+def test_train_model_on_split_rejects_mismatched_columns():
+    X_train, X_test, y_train, y_test = create_classification_split()
+
+    X_test = X_test.rename(
+        columns={"salary": "income"}
+    )
+
+    rules = ModelTrainingRules(
+        task_type="classification",
+        model_type="random_forest",
+    )
+
+    with pytest.raises(ValueError, match="identical feature columns"):
+        train_model_on_split(
+            X_train,
+            X_test,
+            y_train,
+            y_test,
+            rules,
+        )
+
+
+def test_train_model_on_split_rejects_mismatched_row_count():
+    X_train, X_test, y_train, y_test = create_classification_split()
+
+    y_test = y_test.iloc[:-1]
+
+    rules = ModelTrainingRules(
+        task_type="classification",
+        model_type="random_forest",
+    )
+
+    with pytest.raises(ValueError, match="same number of rows"):
+        train_model_on_split(
+            X_train,
+            X_test,
+            y_train,
+            y_test,
+            rules,
+        )
