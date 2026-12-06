@@ -4,10 +4,15 @@ from enum import Enum
 
 import pandas as pd
 
+from evolyrn.data.preprocessing.data_cleaner import CleaningRules
+from evolyrn.data.preprocessing.data_encoder import EncodingRules
+from evolyrn.data.preprocessing.data_scaler import ScalingRules
 from evolyrn.evaluation.model_evaluator import ModelEvaluationRules
 from evolyrn.observation.drift_detection.drift_detector import (
     DriftDetectionResult,
+    DriftDetectionRules,
 )
+from evolyrn.preparation.feature_preparer import FeaturePreparationRules
 from evolyrn.selection.model_selector import ModelSelectionRules
 from evolyrn.training.model_trainer import ModelTrainingRules
 
@@ -50,6 +55,14 @@ class EvolutionRequest:
 
     reference_model_version: int | None = None
 
+    # Optional preprocessing configuration. Defaults support numeric features;
+    # categorical features can be configured through encoding_rules.
+    feature_rules: FeaturePreparationRules | None = None
+    cleaning_rules: CleaningRules = field(default_factory=CleaningRules)
+    encoding_rules: EncodingRules = field(default_factory=EncodingRules)
+    scaling_rules: ScalingRules = field(default_factory=ScalingRules)
+    drift_rules: DriftDetectionRules = field(default_factory=DriftDetectionRules)
+
 
 @dataclass
 class EvolutionResult:
@@ -58,6 +71,7 @@ class EvolutionResult:
     """
 
     model_id: str = ""
+    run_id: str = ""
 
     status: EvolutionStatus = EvolutionStatus.PENDING
 

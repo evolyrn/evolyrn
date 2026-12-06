@@ -154,8 +154,21 @@ def detect_categorical_drift(
         key=str,
     )
 
-    if len(categories) < 2:
-        raise ValueError("At least two distinct categories are required.")
+    if len(categories) == 1:
+        return DriftMetricResult(
+            feature_name=reference.name or "unnamed_feature",
+            feature_type="categorical",
+            statistic=0.0,
+            p_value=1.0,
+            significance_level=significance_level,
+            drift_detected=False,
+            reference_missing_percentage=_missing_percentage(reference),
+            current_missing_percentage=_missing_percentage(current),
+            reference_samples=len(reference_clean),
+            current_samples=len(current_clean),
+            effect_size=0.0,
+            effect_size_name="cramers_v",
+        )
 
     reference_counts = reference_clean.value_counts().reindex(
         categories, fill_value=0
