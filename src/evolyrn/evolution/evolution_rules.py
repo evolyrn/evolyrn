@@ -19,8 +19,10 @@ class EvolutionRules:
     minimum_improvement: float = 0.02
     allow_model_downgrade: bool = False
 
-    # Retraining strategy.
+    # Retraining strategy and lifecycle guards.
     evolution_strategy: str = "full_retraining"
+    require_labels_for_training: bool = True
+    preserve_time_order: bool = True
 
     def __post_init__(self) -> None:
         """Validate evolution configuration."""
@@ -60,6 +62,16 @@ class EvolutionRules:
         if not isinstance(self.allow_model_downgrade, bool):
             raise TypeError(
                 "allow_model_downgrade must be a boolean."
+            )
+
+        if not isinstance(self.require_labels_for_training, bool):
+            raise TypeError(
+                "require_labels_for_training must be a boolean."
+            )
+
+        if not isinstance(self.preserve_time_order, bool):
+            raise TypeError(
+                "preserve_time_order must be a boolean."
             )
 
         if self.evolution_strategy != "full_retraining":
